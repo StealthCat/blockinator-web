@@ -2,6 +2,12 @@
 
 Versions 1.19.3–1.19.13 were assigned retrospectively to completed main-branch updates when version tracking was corrected in 1.19.13. These entries describe source changes, not separately published releases or Docker tags. The existing published v1.19.2 tag is unchanged and includes some subsequently numbered work.
 
+## 1.20.25 — Docker runtime and dependency updates
+
+1. Move the Docker base image from Python 3.12-slim to 3.15-slim (#61).
+2. Update FastAPI to 0.165.1, Pydantic to 2.14.4, and python-multipart to 0.0.34 (#69, #65, #67).
+3. Update cryptography to 51.0.1 and raise the PyMySQL minimum to 1.2.4 while retaining the <2 upper bound (#68, #62).
+
 ## 1.20.24 — FastAPI update
 
 1. Update FastAPI from 0.116.1 to 0.162.0.
