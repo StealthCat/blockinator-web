@@ -1,0 +1,38 @@
+name: Publish Blockinator v1.20.25
+on:
+  push:
+    branches: ['publish/v1.20.25']
+permissions: {}
+jobs:
+  release:
+    if: github.repository == 'StealthCat/blockinator-web' && github.ref == 'refs/heads/publish/v1.20.25'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Release the tested merge commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: StealthCat/blockinator-web
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/StealthCat/blockinator-web/commits/main --jq .sha)" = "2fb24739c08c3d8b90cdc9b16cbfbc840f0f225f"
+          gh release create v1.20.25 --target 2fb24739c08c3d8b90cdc9b16cbfbc840f0f225f --title 'Blockinator Web v1.20.25' --notes-file - <<'NOTES'
+          The Docker image now uses Python 3.15-slim (#61). This release updates FastAPI to 0.165.1, Pydantic to 2.14.4, python-multipart to 0.0.34 and cryptography to 51.0.1. PyMySQL now requires at least 1.2.4 and remains below 2 (#62, #65, #67, #68, #69).
+
+          The release candidate passed application and MySQL tests, Docker build and startup, Caddy validation and policy benchmarks. The merged files match the tested candidate.
+
+          [Changes since v1.20.24](https://github.com/StealthCat/blockinator-web/compare/v1.20.24...v1.20.25)
+          NOTES
+  docker:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Start the existing Docker Hub workflow on main for the published tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: StealthCat/blockinator-web
+        run: gh workflow run dockerhub.yml --ref main -f tag=v1.20.25
