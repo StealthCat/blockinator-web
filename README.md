@@ -6,13 +6,13 @@
 
 Self-hosted DNS policy management with block lists, whitelists, schedules, and query history. Your DNS server sends query metadata; Blockinator returns an allow/block decision. Connect Technitium using the [companion plugin](https://github.com/StealthCat/blockinator-technitium).
 
-Current source version: **1.20.24** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/StealthCat/blockinator-web/releases)
+Current source version: **1.20.25** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/StealthCat/blockinator-web/releases)
 
-## Latest application release: v1.20.12
+## Blockinator v1.20.25
 
-[v1.20.12](https://github.com/StealthCat/blockinator-web/releases/tag/v1.20.12) fixes list editing and refresh reliability, repeated or stale toggle submissions, concurrent API key changes, client identity handling, MySQL query logging, and TLS configuration recovery. List and API key timestamps now use the configured timezone, and malformed requests receive appropriate errors. See the [full changelog](CHANGELOG.md#12012--code-review-fixes).
+This update moves the Docker image to Python 3.15 and refreshes FastAPI, Pydantic, python-multipart, cryptography, and PyMySQL. See the [changelog](CHANGELOG.md) for details and [GitHub Releases](https://github.com/StealthCat/blockinator-web/releases) for published versions.
 
-Back up your data before updating. Existing installations keep their settings; MySQL upgrades widen the query-name column automatically. Before migrating SQLite to MySQL, resolve any list or target names flagged as case-insensitive conflicts. The source version above also includes documentation updates after the application release.
+Back up your data before updating. Existing installations keep their settings. MySQL upgrades widen the query-name column automatically. Before migrating SQLite to MySQL, resolve any list or target names flagged as case-insensitive conflicts.
 
 ## Features
 
