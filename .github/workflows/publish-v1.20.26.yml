@@ -1,0 +1,48 @@
+name: Publish Blockinator v1.20.26
+on:
+  push:
+    branches: ['publish/v1.20.26']
+permissions: {}
+jobs:
+  release:
+    if: github.repository == 'StealthCat/blockinator-web' && github.ref == 'refs/heads/publish/v1.20.26'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the verified release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: StealthCat/blockinator-web
+          TARGET: 'c8c4b567bc076c66305a94beed7cd3499e689e94'
+        run: |
+          set -euo pipefail
+          for ref in heads/main heads/release/v1.20.26 tags/v1.20.26; do
+            test "$(gh api "repos/$GH_REPO/git/ref/$ref" --jq .object.sha)" = "$TARGET"
+          done
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v1.20.25
+          gh release create v1.20.26 --verify-tag --title 'Blockinator Web v1.20.26' --notes-file - <<'NOTES'
+          ## Changes
+          - Update Uvicorn from 0.54.0 to 0.58.0 (#71).
+          - Update FastAPI from 0.165.1 to 0.168.3 (#72).
+          - Update python-multipart from 0.0.34 to 0.0.37 (#73).
+
+          ## Upgrading from v1.20.25
+          Back up your data and keep your existing configuration and volumes. This patch requires no schema or configuration changes.
+
+          For a source installation on `main`, run `git pull --ff-only` and then `docker compose up -d --build`. For a prebuilt installation, wait for [Docker Hub publication](https://github.com/StealthCat/blockinator-web/actions/workflows/dockerhub.yml) to finish, then pair `stealthcat128/blockinator:1.20.26` with the configuration from `v1.20.26`.
+
+          [Full comparison with v1.20.25](https://github.com/StealthCat/blockinator-web/compare/v1.20.25...v1.20.26)
+          NOTES
+  docker:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Run the existing multi-platform Docker Hub workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: StealthCat/blockinator-web
+        run: gh workflow run dockerhub.yml --ref main -f tag=v1.20.26
