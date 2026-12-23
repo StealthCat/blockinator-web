@@ -2,6 +2,12 @@
 
 Versions 1.19.3–1.19.13 were assigned retrospectively to completed main-branch updates when version tracking was corrected in 1.19.13. These entries describe source changes, not separately published releases or Docker tags. The existing published v1.19.2 tag is unchanged and includes some subsequently numbered work.
 
+## 1.20.26 — Web server and API dependency updates
+
+1. Update Uvicorn from 0.54.0 to 0.58.0 (#71).
+2. Update FastAPI from 0.165.1 to 0.168.3 (#72).
+3. Update python-multipart from 0.0.34 to 0.0.37 (#73).
+
 ## 1.20.25 — Docker runtime and dependency updates
 
 1. Move the Docker base image from Python 3.12-slim to 3.15-slim (#61).

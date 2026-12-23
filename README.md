@@ -6,11 +6,11 @@
 
 Self-hosted DNS policy management with block lists, whitelists, schedules, and query history. Your DNS server sends query metadata; Blockinator returns an allow/block decision. Connect Technitium using the [companion plugin](https://github.com/StealthCat/blockinator-technitium).
 
-Current source version: **1.20.25** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/StealthCat/blockinator-web/releases)
+Current source version: **1.20.26** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/StealthCat/blockinator-web/releases)
 
-## Blockinator v1.20.25
+## Blockinator v1.20.26
 
-This update moves the Docker image to Python 3.15 and refreshes FastAPI, Pydantic, python-multipart, cryptography, and PyMySQL. See the [changelog](CHANGELOG.md) for details and [GitHub Releases](https://github.com/StealthCat/blockinator-web/releases) for published versions.
+This patch updates Uvicorn to 0.58.0, FastAPI to 0.168.3, and python-multipart to 0.0.37. No configuration changes are required. See the [changelog](CHANGELOG.md) for details and [GitHub Releases](https://github.com/StealthCat/blockinator-web/releases) for published versions.
 
 Back up your data before updating. Existing installations keep their settings. MySQL upgrades widen the query-name column automatically. Before migrating SQLite to MySQL, resolve any list or target names flagged as case-insensitive conflicts.
 
