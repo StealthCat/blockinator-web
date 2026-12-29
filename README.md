@@ -6,11 +6,11 @@
 
 Self-hosted DNS policy management with block lists, whitelists, schedules, and query history. Your DNS server sends query metadata; Blockinator returns an allow/block decision. Connect Technitium using the [companion plugin](https://github.com/StealthCat/blockinator-technitium).
 
-Current source version: **1.20.27** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/StealthCat/blockinator-web/releases)
+Current source version: **1.20.28** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/StealthCat/blockinator-web/releases)
 
-## Blockinator v1.20.27
+## Blockinator v1.20.28
 
-This patch updates FastAPI to 0.168.5, which speeds up request routing. No configuration changes are required. See the [changelog](CHANGELOG.md) for details and [GitHub Releases](https://github.com/StealthCat/blockinator-web/releases) for published versions.
+This release adds update notifications. Once a day, Blockinator asks GitHub whether a newer release has been published and shows a notice in the console; you can turn the check off in **System Settings → Runtime**. No configuration changes are required. See the [changelog](CHANGELOG.md) for details and [GitHub Releases](https://github.com/StealthCat/blockinator-web/releases) for published versions.
 
 Back up your data before updating. Existing installations keep their settings. MySQL upgrades widen the query-name column automatically. Before migrating SQLite to MySQL, resolve any list or target names flagged as case-insensitive conflicts.
 
@@ -23,6 +23,7 @@ Back up your data before updating. Existing installations keep their settings. M
 - Flush learned PTR identities and cached answers from **System Settings → Runtime** and refresh tracked clients in the background while preserving query history.
 - Use SQLite or MySQL, managed HTTPS through Caddy, administrator accounts, and named API keys.
 - Choose system, dark, or light themes in a responsive management console.
+- See a console notice when a newer release is published. The daily check sends no installation data and can be turned off.
 
 ## Quick start: Git clone and Docker Compose (recommended)
 

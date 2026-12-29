@@ -75,6 +75,7 @@ CI covers:
 - Query Log and reverse-DNS behavior;
 - ignored record-type short-circuit behavior;
 - settings and UI regression checks;
+- release update checks and the console notice;
 - Caddy/TLS configuration;
 - Docker image/Compose validation;
 - policy-engine microbenchmark smoke testing; and

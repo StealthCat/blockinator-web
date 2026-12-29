@@ -35,11 +35,12 @@ from .query_cache import query_counts, query_choices, literal_pattern
 from .timeutil import format_timestamp_for_timezone, query_range_bound, parse_utc_timestamp
 from .inspector import inspect_policy, target_status
 from .tls import DEFAULT_ACME_DIRECTORY, TlsManager, TlsSettings, validate_http_redirect_change
+from .updates import UpdateChecker
 
 BASE_DIR = Path(__file__).resolve().parent
 log = logging.getLogger("blockinator")
 
-APP_VERSION = "1.20.27"
+APP_VERSION = "1.20.28"
 
 DNS_RECORD_TYPE_OPTIONS = (
     ("A", "IPv4 host addresses"),
@@ -144,16 +145,19 @@ app.add_middleware(PolicyResponseTimingMiddleware, engine=engine)
 app.add_middleware(BodyLimitMiddleware, upload_limit=MAX_BYTES)
 refresher = BlocklistRefresher(db, engine)
 tls_manager = TlsManager(db)
+update_checker = UpdateChecker(db, APP_VERSION)
 
 
 @app.on_event("startup")
 def start_background_workers() -> None:
     refresher.start()
     tls_manager.start()
+    update_checker.start()
 
 
 @app.on_event("shutdown")
 def stop_background_workers() -> None:
+    update_checker.stop()
     tls_manager.stop()
     refresher.stop()
     engine.close()
@@ -615,6 +619,41 @@ def application_theme() -> str:
     return theme if theme in {"system", "dark", "light"} else "system"
 
 
+# Where "Dismiss" on the release notice returns to, keyed by console section.
+# A fixed table keeps request data out of the redirect destination.
+UPDATE_NOTICE_RETURN_PATHS = {
+    "dashboard": "/",
+    "statistics": "/statistics",
+    "lists": "/lists",
+    "whitelists": "/whitelists",
+    "scopes": "/scopes",
+    "queries": "/queries",
+    "policy-test": "/policy-test",
+    "security": "/security",
+    "settings": "/settings",
+}
+
+
+def update_notice_html(session, active: str) -> str:
+    """Render the release notice until it is dismissed for that version."""
+    status = update_checker.status()
+    if session is None or not status.notify:
+        return ""
+    latest = esc(status.latest_version)
+    return (
+        f'<div class="flash update" role="status"><span class="flash-icon">{icon("update")}</span>'
+        f'<div><b>Update available</b><span>Blockinator v{latest} has been released. '
+        f'This instance is running v{esc(APP_VERSION)}.</span></div>'
+        f'<div class="flash-actions"><a class="text-link" href="{esc(status.release_url)}" '
+        f'target="_blank" rel="noopener noreferrer">Release notes</a>'
+        f'<form method="post" action="/admin/updates/dismiss">'
+        f'<input type="hidden" name="csrf_token" value="{esc(session.csrf_token)}">'
+        f'<input type="hidden" name="version" value="{latest}">'
+        f'<input type="hidden" name="page" value="{esc(active)}">'
+        f'<button class="small-button" type="submit">Dismiss</button></form></div></div>'
+    )
+
+
 def page(request: Request, title: str, active: str, body: str, session=None) -> HTMLResponse:
     notice = request.query_params.get("notice")
     error = request.query_params.get("error")
@@ -677,6 +716,12 @@ def page(request: Request, title: str, active: str, body: str, session=None) -> 
 
     if engine.last_reload_error:
         flash += '<div class="flash bad" role="alert">Policy changes are saved but activation is pending. Automatic retry is running. <a href="/settings#runtime">View runtime status</a></div>'
+    flash += update_notice_html(session, active)
+    update_status = update_checker.status()
+    sidebar_update = (
+        f'<a class="sidebar-update" href="/settings#runtime">Update available: v{esc(update_status.latest_version)}</a>'
+        if update_status.update_available else ""
+    )
     global_on = engine.snapshot.global_blocking
     ui_theme = application_theme()
     theme_color = "#f4f7fb" if ui_theme == "light" else "#071018"
@@ -717,6 +762,7 @@ def page(request: Request, title: str, active: str, body: str, session=None) -> 
     <nav>{render_nav(admin_nav)}</nav>
     <div class="sidebar-foot">
       <div class="sidebar-status"><span class="status-dot"></span><div><b>Service online</b><small>Blockinator v{APP_VERSION}</small></div></div>
+      {sidebar_update}
     </div>
   </aside>
   <main class="main" id="main-content" tabindex="-1">
@@ -806,7 +852,8 @@ def runtime_status(request: Request):
                          ),
                          "logger": engine.logger.status(),
                          "refresher": refresher.status(),
-                         "ptr": engine.ptr_status()}, headers={"Cache-Control": "no-store"})
+                         "ptr": engine.ptr_status(),
+                         "updates": update_checker.status().as_dict()}, headers={"Cache-Control": "no-store"})
 
 @app.get("/api/v1/ping")
 def ping(x_api_key: str | None = Header(default=None)):
@@ -3305,6 +3352,40 @@ def settings_page(request: Request):
     tls_http_disabled = "" if tls_settings.mode == "http" else " disabled"
     tls_upload_disabled = "" if tls_settings.mode == "upload" else " disabled"
     tls_acme_disabled = "" if tls_settings.mode == "acme" else " disabled"
+    update_status = update_checker.status()
+    if not update_status.enabled:
+        update_state_label = "Checks turned off"
+    elif update_status.update_available:
+        update_state_label = "Update available"
+    elif update_status.latest_version:
+        update_state_label = "Up to date"
+    else:
+        update_state_label = "Not checked yet"
+    update_latest_label = (
+        f"v{update_status.latest_version}"
+        if update_status.enabled and update_status.latest_version
+        else "Unknown"
+    )
+    update_checked_label = (
+        format_timestamp_for_timezone(update_status.checked_at, default_timezone)
+        if update_status.enabled and update_status.checked_at
+        else "Never"
+    )
+    update_release_html = (
+        f'<p class="panel-help update-release-link">Blockinator v{esc(update_status.latest_version)} is available. '
+        f'<a class="text-link" href="{esc(update_status.release_url)}" target="_blank" rel="noopener noreferrer">'
+        f'Read the release notes and upgrade steps</a></p>'
+        if update_status.update_available
+        else ""
+    )
+    update_check_now_html = (
+        f'''<form method="post" action="/admin/updates/check" class="editor-actions">
+            <input type="hidden" name="csrf_token" value="{esc(s.csrf_token)}">
+            <button type="submit" class="small-button">Check now</button>
+          </form>'''
+        if update_status.enabled
+        else ""
+    )
 
     body = f'''<div class="settings-page" data-settings-tabs>
       <nav class="settings-tabs" role="tablist" aria-label="System Settings sections">
@@ -3676,6 +3757,28 @@ def settings_page(request: Request):
           </div>
         </section>
 
+        <section class="panel update-settings-panel">
+          <div class="panel-kicker">Releases</div><h3>Software updates</h3>
+          <p class="panel-help">Blockinator can ask GitHub once a day whether a newer release has been published and show a notice in the console. The request sends no information about this installation, and nothing is downloaded or installed.</p>
+          <div class="info-grid">
+            <div><span>Installed version</span><b>v{APP_VERSION}</b></div>
+            <div><span>Latest release</span><b>{esc(update_latest_label)}</b></div>
+            <div><span>Status</span><b>{esc(update_state_label)}</b></div>
+            <div><span>Last checked</span><b class="mono">{esc(update_checked_label)}</b></div>
+            <div><span>Check error</span><b>{esc((update_status.last_error if update_status.enabled else "") or "None")}</b></div>
+          </div>
+          {update_release_html}
+          <form method="post" action="/admin/settings/updates" class="form-grid update-settings-form">
+            <input type="hidden" name="csrf_token" value="{esc(s.csrf_token)}">
+            <label class="full checkbox-row">
+              <input type="checkbox" name="update_check_enabled" value="1" {"checked" if update_status.enabled else ""}>
+              <span><b>Check for new releases automatically</b><small>Turn this off to stop all requests to GitHub and hide the update notice.</small></span>
+            </label>
+            <button class="primary-button full" type="submit">Save update settings</button>
+          </form>
+          {update_check_now_html}
+        </section>
+
         <section class="panel">
           <div class="panel-kicker">Reverse DNS</div><h3>PTR resolver</h3>
           <p class="panel-help">PTR work runs in parallel with policy decisions. Every observed client is persisted, retried after transient failures, and periodically refreshed without delaying DNS decisions.</p>
@@ -3708,6 +3811,50 @@ def flush_ptr_cache(request: Request):
     require_post_session(request)
     count = engine.flush_ptr_cache()
     return redirect("/settings#runtime", notice=f"PTR cache flushed; {count:,} tracked clients queued for fresh lookups")
+
+
+@app.post("/admin/settings/updates")
+@admin_action(require_session)
+def save_update_settings(request: Request):
+    _, form = require_post_session(request)
+    enabled = str(form.get("update_check_enabled", "")).strip() == "1"
+    was_enabled = update_checker.status().enabled
+    update_checker.set_enabled(enabled)
+    if not enabled:
+        notice = "Automatic update checks turned off"
+    elif was_enabled:
+        notice = "Automatic update checks remain on"
+    else:
+        notice = "Automatic update checks turned on; looking for a new release in the background"
+    return redirect("/settings#runtime", notice=notice)
+
+
+@app.post("/admin/updates/check")
+@admin_action(require_session)
+def check_for_updates(request: Request):
+    require_post_session(request)
+    if not update_checker.status().enabled:
+        return redirect(
+            "/settings#runtime",
+            error="Turn on automatic update checks before checking for a new release",
+        )
+    status = update_checker.check_now()
+    if status.last_error:
+        return redirect("/settings#runtime", error=f"Update check failed: {status.last_error}")
+    if status.update_available:
+        return redirect(
+            "/settings#runtime",
+            notice=f"Blockinator v{status.latest_version} is available",
+        )
+    return redirect("/settings#runtime", notice=f"Blockinator v{APP_VERSION} is up to date")
+
+
+@app.post("/admin/updates/dismiss")
+@admin_action(require_session)
+def dismiss_update_notice(request: Request):
+    _, form = require_post_session(request)
+    update_checker.dismiss(str(form.get("version", "")).strip())
+    return redirect(UPDATE_NOTICE_RETURN_PATHS.get(str(form.get("page", "")), "/"))
 
 
 @app.post("/admin/settings/appearance")

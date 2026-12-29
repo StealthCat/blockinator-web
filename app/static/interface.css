@@ -84,6 +84,8 @@ button, a, input, select, textarea, summary { -webkit-tap-highlight-color: trans
 .nav-icon, .nav-link.active .nav-icon { background: transparent; color: inherit !important; border: 0; }
 .sidebar-foot { margin-top: auto; padding-top: 22px; }
 .sidebar-status b, .sidebar-status small { color: var(--text-muted) !important; }
+.sidebar-update { display: block; margin: 10px 0 0 17px; color: var(--accent); font-size: var(--type-caption); font-weight: 700; text-decoration: none; }
+.sidebar-update:hover, .sidebar-update:focus-visible { text-decoration: underline; }
 .main { overflow: visible; min-width: 0; padding: 0; }
 .workspace-header { flex-direction: row; min-height: 104px; padding: 22px 30px; background: var(--surface-0); box-shadow: none; backdrop-filter: none; gap: 20px; }
 .workspace-header h1 { font-size: 28px; letter-spacing: -.035em; }
@@ -423,3 +425,15 @@ html[data-table-density="compact"] .query-domain small, html[data-table-density=
 }
 
 .schedule-window .schedule-day input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Release notice: shown on every console page until dismissed for that version. */
+.flash.update { flex-wrap: wrap; background: var(--accent-soft); border: 1px solid var(--border-strong); color: var(--text); }
+.flash.update b { color: var(--text-strong); }
+.flash.update .flash-icon { color: var(--accent); }
+.flash.update .flash-icon svg { width: 16px; height: 16px; }
+.flash.update > div:not(.flash-actions) { flex: 1 1 200px; min-width: 0; }
+.flash .flash-actions { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+.flash-actions form { margin: 0; }
+.update-release-link { margin-top: 14px; }
+.update-settings-form { margin-top: 16px; }
+.update-settings-panel .editor-actions { margin-top: 12px; }

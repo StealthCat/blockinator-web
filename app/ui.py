@@ -20,6 +20,7 @@ ICON_PATHS = {
     "refresh": '<path d="M20 8a8 8 0 1 0 0 8M20 3v5h-5"/>',
     "server": '<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M12 6.5h5M12 17.5h5"/>',
     "appearance": '<circle cx="12" cy="12" r="9"/><path d="M12 3v18"/>',
+    "update": '<path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/>',
 }
 
 
