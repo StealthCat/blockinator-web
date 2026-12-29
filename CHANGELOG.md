@@ -2,6 +2,10 @@
 
 Versions 1.19.3–1.19.13 were assigned retrospectively to completed main-branch updates when version tracking was corrected in 1.19.13. These entries describe source changes, not separately published releases or Docker tags. The existing published v1.19.2 tag is unchanged and includes some subsequently numbered work.
 
+## 1.20.27 — FastAPI update
+
+1. Update FastAPI from 0.168.3 to 0.168.5 (#75).
+
 ## 1.20.26 — Web server and API dependency updates
 
 1. Update Uvicorn from 0.54.0 to 0.58.0 (#71).
