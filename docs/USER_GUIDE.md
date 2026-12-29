@@ -397,6 +397,15 @@ Mobile navigation opens with **Menu**; Escape closes it and restores focus. Navi
 | Ignored records | Per-question bypass types; see [Ignored DNS record types](#ignored-dns-record-types) |
 | Appearance | **Use system theme** (default), **Dark**, or **Light**, including sign-in and editor pages |
 | HTTPS & TLS | Certificate/ACME configuration, redirects, and TLS status; see [HTTPS and TLS](OPERATIONS.md#https-and-tls) |
-| Runtime | Storage, policy, logger, refresh, PTR, and TLS diagnostics; see [monitoring](OPERATIONS.md#operational-protections-and-monitoring) |
+| Runtime | Storage, policy, logger, refresh, PTR, and TLS diagnostics, plus software update checks; see [monitoring](OPERATIONS.md#operational-protections-and-monitoring) |
 
 Theme preferences are stored in the database. Use system theme follows each device's preference and changes with it; previously saved Dark/Light choices are retained. Global blocking pause/resume is on the Dashboard.
+
+### Update notifications
+
+Blockinator asks GitHub once a day whether a newer stable release has been published. When one exists, every console page shows an **Update available** notice with a link to the release notes, which include the upgrade steps. Nothing is downloaded or installed; upgrade the deployment yourself as described in the [installation guide](INSTALLATION.md).
+
+- **Dismiss** hides the notice for that release for all administrators. A later release shows it again. The sidebar keeps an **Update available** link until you upgrade.
+- **System Settings → Runtime → Software updates** shows the installed version, the latest release, and the result of the last check. **Check now** looks for a release immediately.
+- Clear **Check for new releases automatically** to stop the requests and hide the notice. Checks are on by default, and the first one runs about a minute after startup.
+- A source installation that is ahead of the latest published release shows no notice.
