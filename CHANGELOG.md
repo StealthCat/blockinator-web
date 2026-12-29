@@ -2,6 +2,13 @@
 
 Versions 1.19.3–1.19.13 were assigned retrospectively to completed main-branch updates when version tracking was corrected in 1.19.13. These entries describe source changes, not separately published releases or Docker tags. The existing published v1.19.2 tag is unchanged and includes some subsequently numbered work.
 
+## 1.20.28 — Release update notifications
+
+1. Check GitHub once a day for a newer published Blockinator release and show a notice on every console page with a link to the release notes. Dismissing the notice hides it until a later release; a sidebar indicator stays until the upgrade.
+2. Add **System Settings → Runtime → Software updates** with the installed and latest versions, the last check result, a **Check now** button, and a switch that turns the checks off. Checks are on by default.
+3. Send no installation data with the check, and never download or install anything. Only `vX.Y.Z` release tags are accepted, and no notice is shown when the running source matches or is ahead of the latest release.
+4. Report update status in the administrator-only `/api/v1/runtime` response.
+
 ## 1.20.27 — FastAPI update
 
 1. Update FastAPI from 0.168.3 to 0.168.5 (#75).
