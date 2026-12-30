@@ -6,11 +6,11 @@
 
 Self-hosted DNS policy management with block lists, whitelists, schedules, and query history. Your DNS server sends query metadata; Blockinator returns an allow/block decision. Connect Technitium using the [companion plugin](https://github.com/StealthCat/blockinator-technitium).
 
-Current source version: **1.20.28** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/StealthCat/blockinator-web/releases)
+Current source version: **1.20.29** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/StealthCat/blockinator-web/releases)
 
-## Blockinator v1.20.28
+## Blockinator v1.20.29
 
-This release adds update notifications. Once a day, Blockinator asks GitHub whether a newer release has been published and shows a notice in the console; you can turn the check off in **System Settings → Runtime**. No configuration changes are required. See the [changelog](CHANGELOG.md) for details and [GitHub Releases](https://github.com/StealthCat/blockinator-web/releases) for published versions.
+Query log retention can now use an age limit, a row limit, or both: set **Maximum rows** to 0 to keep history by age alone, for example 365 days regardless of row count. Version 1.20.28 added update notifications, which you can turn off in **System Settings → Runtime**. No configuration changes are required. See the [changelog](CHANGELOG.md) for details and [GitHub Releases](https://github.com/StealthCat/blockinator-web/releases) for published versions.
 
 Back up your data before updating. Existing installations keep their settings. MySQL upgrades widen the query-name column automatically. Before migrating SQLite to MySQL, resolve any list or target names flagged as case-insensitive conflicts.
 

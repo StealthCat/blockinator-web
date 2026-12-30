@@ -437,3 +437,6 @@ html[data-table-density="compact"] .query-domain small, html[data-table-density=
 .update-release-link { margin-top: 14px; }
 .update-settings-form { margin-top: 16px; }
 .update-settings-panel .editor-actions { margin-top: 12px; }
+
+/* Keep the retention inputs level when their help text wraps to different heights. */
+.retention-grid label { align-content: start; }

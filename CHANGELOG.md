@@ -2,6 +2,12 @@
 
 Versions 1.19.3–1.19.13 were assigned retrospectively to completed main-branch updates when version tracking was corrected in 1.19.13. These entries describe source changes, not separately published releases or Docker tags. The existing published v1.19.2 tag is unchanged and includes some subsequently numbered work.
 
+## 1.20.29 — Age-only query log retention
+
+1. Allow **Maximum rows** to be 0 under **System Settings → DNS & logs**, which turns the row limit off so query history is kept by age alone (for example 365 days regardless of row count). A non-zero row limit still ranges from 1,000 to 5,000,000.
+2. Keep both limits optional but require at least one: saving with the age limit and the row limit both off is refused, so the query log cannot grow without bound.
+3. Show the active limits in the retention summary and report a disabled row limit under **System Settings → Runtime**. Existing settings are unchanged.
+
 ## 1.20.28 — Release update notifications
 
 1. Check GitHub once a day for a newer published Blockinator release and show a notice on every console page with a link to the release notes. Dismissing the notice hides it until a later release; a sidebar indicator stays until the upgrade.
