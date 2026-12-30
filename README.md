@@ -6,7 +6,7 @@
 
 Self-hosted DNS policy management with block lists, whitelists, schedules, and query history. Your DNS server sends query metadata; Blockinator returns an allow/block decision. Connect Technitium using the [companion plugin](https://github.com/StealthCat/blockinator-technitium).
 
-Current source version: **1.20.30** · [Latest release v1.20.29](https://github.com/StealthCat/blockinator-web/releases/tag/v1.20.29) · [Changelog](CHANGELOG.md)
+Current source version: **1.20.31** · [Latest release v1.20.29](https://github.com/StealthCat/blockinator-web/releases/tag/v1.20.29) · [Changelog](CHANGELOG.md)
 
 ## What's new in v1.20.29
 
@@ -91,7 +91,7 @@ docker compose logs --tail=100 blockinator caddy
 
 ## Updating
 
-Check for releases in **System Settings → Runtime → Software updates**. Blockinator checks daily by default. You can select **Check now** or turn off automatic checks. Updates are installed manually.
+The bottom of the sidebar shows the installed version and update status. Select the status card to open **System Settings → Runtime**, then look under **Software updates**. Blockinator checks daily by default. You can select **Check now** or turn off automatic checks. Updates are installed manually.
 
 For [Docker Hub deployments](docs/INSTALLATION.md#updating-an-existing-docker-hub-deployment), pair `stealthcat128/blockinator:1.20.29` with the Compose and Caddy files from [`v1.20.29`](https://github.com/StealthCat/blockinator-web/tree/v1.20.29). The image supports Linux AMD64 and ARM64.
 

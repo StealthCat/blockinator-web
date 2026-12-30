@@ -2,6 +2,11 @@
 
 Versions 1.19.3–1.19.13 were assigned retrospectively to completed main-branch updates when version tracking was corrected in 1.19.13. These entries describe source changes, not separately published releases or Docker tags. The existing published v1.19.2 tag is unchanged and includes some subsequently numbered work.
 
+## 1.20.31 — Sidebar service and update status
+
+1. Show service status, the installed version and the latest update check result together in the sidebar and mobile menu. Select the card to open Runtime settings.
+2. Show both versions when an update is available, even after dismissal. Distinguish pending, disabled and failed checks from a confirmed up-to-date result.
+
 ## 1.20.30 — Documentation for the v1.20.29 release
 
 1. Show how to keep a year of query history by age alone and link to the retention settings.

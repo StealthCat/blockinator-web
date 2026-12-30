@@ -405,7 +405,8 @@ Theme preferences are stored in the database. Use system theme follows each devi
 
 Blockinator asks GitHub once a day whether a newer stable release has been published. When one exists, every console page shows an **Update available** notice with a link to the release notes, which include the upgrade steps. Nothing is downloaded or installed; upgrade the deployment yourself as described in the [installation guide](INSTALLATION.md).
 
-- **Dismiss** hides the notice for that release for all administrators. A later release shows it again. The sidebar keeps an **Update available** link until you upgrade.
+- **Dismiss** hides the notice for that release for all administrators. A later release shows it again. The sidebar still shows **Update available** with the installed and available versions until you upgrade.
+- The status card at the bottom of the sidebar (inside **Menu** on mobile) shows **Up to date** when the installed version matches or exceeds the latest release. It also indicates when checks are off, pending or unsuccessful. Select it to open **Runtime**.
 - **System Settings → Runtime → Software updates** shows the installed version, the latest release, and the result of the last check. **Check now** looks for a release immediately.
 - Clear **Check for new releases automatically** to stop the requests and hide the notice. Checks are on by default, and the first one runs about a minute after startup.
 - A source installation that is ahead of the latest published release shows no notice.

@@ -20,6 +20,13 @@ ICON_PATHS = {
     "refresh": '<path d="M20 8a8 8 0 1 0 0 8M20 3v5h-5"/>',
     "server": '<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M12 6.5h5M12 17.5h5"/>',
     "appearance": '<circle cx="12" cy="12" r="9"/><path d="M12 3v18"/>',
+    "pulse": '<path d="M1 12h5l3-8 5 16 3-8h6"/>',
+    "chevron-right": '<path d="m9 6 6 6-6 6"/>',
+    "update-current": '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+    "update-available": '<circle cx="12" cy="12" r="9"/><path d="M12 16V8m-4 4 4-4 4 4"/>',
+    "update-pending": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    "update-disabled": '<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>',
+    "update-failed": '<circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3h.01"/>',
     "update": '<path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/>',
 }
 
