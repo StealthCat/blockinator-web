@@ -40,7 +40,7 @@ from .updates import UpdateChecker
 BASE_DIR = Path(__file__).resolve().parent
 log = logging.getLogger("blockinator")
 
-APP_VERSION = "1.20.28"
+APP_VERSION = "1.20.29"
 
 DNS_RECORD_TYPE_OPTIONS = (
     ("A", "IPv4 host addresses"),
@@ -3346,6 +3346,15 @@ def settings_page(request: Request):
         if str(retention_days) == "0"
         else f'{esc(retention_days)} day{"s" if str(retention_days) != "1" else ""}'
     )
+    row_summary = "Disabled" if retention == "0" else f"{int(retention):,}"
+    retention_summary = " or ".join(
+        part
+        for part in (
+            "" if str(retention_days) == "0" else age_summary,
+            "" if retention == "0" else f"{row_summary} rows",
+        )
+        if part
+    )
     tls_http_hidden = "" if tls_settings.mode == "http" else " hidden"
     tls_upload_hidden = "" if tls_settings.mode == "upload" else " hidden"
     tls_acme_hidden = "" if tls_settings.mode == "acme" else " hidden"
@@ -3458,17 +3467,17 @@ def settings_page(request: Request):
 
             <div class="form-section full log-retention-section">
               <div class="form-section-head">
-                <div><b>Query log retention</b><p>Both limits apply. Blockinator removes a row when it exceeds either the age limit or the row-count limit.</p></div>
-                <span>{age_summary}</span>
+                <div><b>Query log retention</b><p>Set a maximum age, a maximum row count, or both. Blockinator removes a row when it exceeds any limit that is set; enter 0 to turn a limit off.</p></div>
+                <span>{retention_summary}</span>
               </div>
               <div class="retention-grid">
                 <label>Maximum age (days)
                   <input type="number" min="0" max="3650" name="max_query_log_age_days" value="{esc(retention_days)}">
-                  <small>0 disables time-based retention.</small>
+                  <small>0 turns the age limit off.</small>
                 </label>
                 <label>Maximum rows
-                  <input type="number" min="1000" max="5000000" name="max_query_logs" value="{esc(retention)}">
-                  <small>Oldest rows are removed when this cap is exceeded.</small>
+                  <input type="number" min="0" max="5000000" name="max_query_logs" value="{esc(retention)}">
+                  <small>0 turns the row limit off, so only the age limit applies. Otherwise 1,000 to 5,000,000; the oldest rows are removed first.</small>
                 </label>
               </div>
               <label class="full checkbox-row">
@@ -3743,7 +3752,7 @@ def settings_page(request: Request):
             <div><span>List refresher</span><b>{"Running" if refresher.status()["running"] else "Stopped"}</b></div>
             <div><span>Refresh error</span><b>{esc(refresher.last_error or "None")}</b></div>
             <div><span>Log age limit</span><b>{age_summary}</b></div>
-            <div><span>Log row limit</span><b>{int(retention):,}</b></div>
+            <div><span>Log row limit</span><b>{row_summary}</b></div>
             <div><span>Default timezone</span><b class="mono">{esc(default_timezone)}</b></div>
             <div><span>Interface theme</span><b>{esc(ui_theme.title())}</b></div>
             <div><span>Unmatched target action</span><b>{esc(unmatched_scope_action.title())}</b></div>
@@ -3918,9 +3927,12 @@ def save_settings(request: Request):
     if global_blocklist_scope_mode not in {"all_clients", "matched_scopes"}:
         global_blocklist_scope_mode = "all_clients"
     try:
-        retention = max(1000, min(int(form.get("max_query_logs","25000")), 5_000_000))
+        retention = int(form.get("max_query_logs","25000"))
     except (TypeError, ValueError):
         retention = 25000
+    # 0 turns the row limit off; any other value stays in the supported range.
+    if retention != 0:
+        retention = max(1000, min(retention, 5_000_000))
     try:
         retention_days = max(0, min(int(form.get("max_query_log_age_days","0")), 3650))
     except (TypeError, ValueError):
@@ -3933,6 +3945,13 @@ def save_settings(request: Request):
         return redirect(
             "/settings#general",
             error="Default timezone must be a valid IANA timezone such as America/New_York",
+        )
+
+    if retention == 0 and retention_days == 0:
+        # With both limits off the query log would grow until the disk is full.
+        return redirect(
+            "/settings#general",
+            error="Set a maximum age, a maximum row count, or both; query history needs at least one limit",
         )
 
     log_request_json = str(form.get("log_request_json", "")).strip() == "1"
