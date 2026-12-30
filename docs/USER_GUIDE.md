@@ -342,12 +342,12 @@ Enable **Store full policy request JSON** under **System Settings → DNS & logs
 
 ### Retention
 
-Two retention limits are available:
+Two retention limits are available. Use either one or both:
 
-- **Maximum age (days)** — `0` disables age pruning.
-- **Maximum rows** — configurable from 1,000 to 5,000,000 on either backend.
+- **Maximum age (days)** — up to 3,650 days; `0` turns the age limit off.
+- **Maximum rows** — 1,000 to 5,000,000 on either backend; `0` turns the row limit off.
 
-When both are set, both apply. Age pruning also runs without incoming traffic. Each pruning transaction removes at most 1,000 age-expired and 1,000 excess-count rows, so large retention reductions take effect progressively.
+When both are set, a row is removed as soon as it exceeds either one. To keep history by age alone, for example 365 days regardless of row count, set **Maximum rows** to `0`. At least one limit must be set. Without a row limit, storage grows with query volume, so size the data volume or MySQL server for a full retention period of traffic. Age pruning also runs without incoming traffic. Each pruning transaction removes at most 1,000 age-expired and 1,000 excess-count rows, so large retention reductions take effect progressively.
 
 Timestamps are stored in UTC and converted for display using the configured system timezone, including daylight-saving-time handling.
 
