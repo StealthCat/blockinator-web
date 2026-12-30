@@ -345,7 +345,7 @@ def web(console, monkeypatch):
 
 
 NOTICE = 'class="flash update"'
-SIDEBAR = 'class="sidebar-update"'
+SIDEBAR = 'data-update-state="available"'
 CONSOLE_PAGES = ["/", "/statistics", "/lists", "/whitelists", "/scopes", "/queries",
                  "/policy-test", "/security", "/settings"]
 
@@ -354,7 +354,43 @@ def test_no_notice_before_a_newer_release_is_known(web):
     main, client, session, checker = web
     html = client.get("/").text
     assert NOTICE not in html and SIDEBAR not in html
+    assert 'data-update-state="pending"' in html
+    assert "Not checked yet" in html
     assert "Not checked yet" in client.get("/settings").text
+
+
+@pytest.mark.parametrize("version", [None, "1.0.0"])
+def test_sidebar_reports_current_or_newer_source(web, version):
+    main, client, session, checker = web
+    checker.fetcher = FakeFetcher(ReleaseFetch(tag="v" + (version or main.APP_VERSION)))
+    checker.check_now()
+    sidebar = client.get("/queries").text.split("</aside>")[0]
+    assert 'data-update-state="current"' in sidebar
+    assert "Service online" in sidebar and f"Blockinator v{main.APP_VERSION}" in sidebar
+    assert "Up to date" in sidebar and 'href="/settings#runtime"' in sidebar
+    assert SIDEBAR not in sidebar
+
+
+def test_failed_check_does_not_confirm_an_old_current_result(web):
+    main, client, session, checker = web
+    checker.fetcher = FakeFetcher(ReleaseFetch(tag="v" + main.APP_VERSION), OSError("offline"))
+    checker.check_now()
+    checker.check_now()
+    html = client.get("/settings").text
+    sidebar, content = html.split("</aside>")
+    assert 'data-update-state="failed"' in sidebar and "Check failed" in sidebar
+    assert "Up to date" not in html and "Check failed" in content
+
+
+def test_failed_recheck_preserves_known_update_in_sidebar(web):
+    main, client, session, checker = web
+    checker.check_now()
+    checker.dismiss("99.1.0")
+    checker.fetcher = FakeFetcher(OSError("offline"))
+    checker.check_now()
+    sidebar = client.get("/").text.split("</aside>")[0]
+    assert SIDEBAR in sidebar and "Update available" in sidebar
+    assert f"v{main.APP_VERSION}" in sidebar and "v99.1.0" in sidebar
 
 
 @pytest.mark.parametrize("path", CONSOLE_PAGES)
@@ -447,7 +483,8 @@ def test_turning_checks_off_in_settings(web):
     assert off.headers["location"] == "/settings?notice=Automatic%20update%20checks%20turned%20off#runtime"
     html = client.get("/settings").text
     assert NOTICE not in html and SIDEBAR not in html and "99.1.0" not in html
-    assert "Checks turned off" in html
+    assert 'data-update-state="disabled"' in html
+    assert "Checks turned off" in html.split("</aside>")[0]
     assert 'action="/admin/updates/check"' not in html
     assert 'name="update_check_enabled" value="1" >' in html
 

@@ -35,12 +35,12 @@ from .query_cache import query_counts, query_choices, literal_pattern
 from .timeutil import format_timestamp_for_timezone, query_range_bound, parse_utc_timestamp
 from .inspector import inspect_policy, target_status
 from .tls import DEFAULT_ACME_DIRECTORY, TlsManager, TlsSettings, validate_http_redirect_change
-from .updates import UpdateChecker
+from .updates import UpdateChecker, UpdateStatus
 
 BASE_DIR = Path(__file__).resolve().parent
 log = logging.getLogger("blockinator")
 
-APP_VERSION = "1.20.30"
+APP_VERSION = "1.20.31"
 
 DNS_RECORD_TYPE_OPTIONS = (
     ("A", "IPv4 host addresses"),
@@ -634,9 +634,39 @@ UPDATE_NOTICE_RETURN_PATHS = {
 }
 
 
-def update_notice_html(session, active: str) -> str:
+def update_presentation(status: UpdateStatus) -> tuple[str, str]:
+    """Use the same cached result in the sidebar and Runtime settings."""
+    if not status.enabled:
+        return "disabled", "Checks turned off"
+    if status.update_available:
+        return "available", "Update available"
+    if status.last_error:
+        return "failed", "Check failed"
+    if status.latest_version:
+        return "current", "Up to date"
+    return "pending", "Not checked yet"
+
+
+def sidebar_status_html(status: UpdateStatus) -> str:
+    state, label = update_presentation(status)
+    version = f"Blockinator v{esc(APP_VERSION)}"
+    if status.update_available:
+        version = (
+            f'<span><span class="sr-only">Installed </span>v{esc(APP_VERSION)}</span>'
+            f'{icon("arrow")}<span class="new-version"><span class="sr-only">Available </span>'
+            f'v{esc(status.latest_version)}</span>'
+        )
+    return f"""
+      <a class="service-card" data-update-state="{state}" href="/settings#runtime">
+        <span class="service-heading"><span class="service-dot"></span>Service online{icon("pulse")}</span>
+        <span class="service-version">{version}</span>
+        <span class="sidebar-update">{icon("update-" + state)}{label}{icon("chevron-right")}</span>
+        <span class="sr-only">Open Runtime settings</span>
+      </a>"""
+
+
+def update_notice_html(session, active: str, status: UpdateStatus) -> str:
     """Render the release notice until it is dismissed for that version."""
-    status = update_checker.status()
     if session is None or not status.notify:
         return ""
     latest = esc(status.latest_version)
@@ -716,12 +746,8 @@ def page(request: Request, title: str, active: str, body: str, session=None) -> 
 
     if engine.last_reload_error:
         flash += '<div class="flash bad" role="alert">Policy changes are saved but activation is pending. Automatic retry is running. <a href="/settings#runtime">View runtime status</a></div>'
-    flash += update_notice_html(session, active)
     update_status = update_checker.status()
-    sidebar_update = (
-        f'<a class="sidebar-update" href="/settings#runtime">Update available: v{esc(update_status.latest_version)}</a>'
-        if update_status.update_available else ""
-    )
+    flash += update_notice_html(session, active, update_status)
     global_on = engine.snapshot.global_blocking
     ui_theme = application_theme()
     theme_color = "#f4f7fb" if ui_theme == "light" else "#071018"
@@ -760,10 +786,7 @@ def page(request: Request, title: str, active: str, body: str, session=None) -> 
     <nav>{render_nav(nav)}</nav>
     <div class="nav-section-label nav-section-spacer">Administration</div>
     <nav>{render_nav(admin_nav)}</nav>
-    <div class="sidebar-foot">
-      <div class="sidebar-status"><span class="status-dot"></span><div><b>Service online</b><small>Blockinator v{APP_VERSION}</small></div></div>
-      {sidebar_update}
-    </div>
+    <div class="sidebar-foot">{sidebar_status_html(update_status)}</div>
   </aside>
   <main class="main" id="main-content" tabindex="-1">
     <header class="workspace-header">
@@ -3362,14 +3385,7 @@ def settings_page(request: Request):
     tls_upload_disabled = "" if tls_settings.mode == "upload" else " disabled"
     tls_acme_disabled = "" if tls_settings.mode == "acme" else " disabled"
     update_status = update_checker.status()
-    if not update_status.enabled:
-        update_state_label = "Checks turned off"
-    elif update_status.update_available:
-        update_state_label = "Update available"
-    elif update_status.latest_version:
-        update_state_label = "Up to date"
-    else:
-        update_state_label = "Not checked yet"
+    _, update_state_label = update_presentation(update_status)
     update_latest_label = (
         f"v{update_status.latest_version}"
         if update_status.enabled and update_status.latest_version
