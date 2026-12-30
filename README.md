@@ -6,13 +6,15 @@
 
 Self-hosted DNS policy management with block lists, whitelists, schedules, and query history. Your DNS server sends query metadata; Blockinator returns an allow/block decision. Connect Technitium using the [companion plugin](https://github.com/StealthCat/blockinator-technitium).
 
-Current source version: **1.20.29** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/StealthCat/blockinator-web/releases)
+Current source version: **1.20.30** · [Latest release v1.20.29](https://github.com/StealthCat/blockinator-web/releases/tag/v1.20.29) · [Changelog](CHANGELOG.md)
 
-## Blockinator v1.20.29
+## What's new in v1.20.29
 
-Query log retention can now use an age limit, a row limit, or both: set **Maximum rows** to 0 to keep history by age alone, for example 365 days regardless of row count. Version 1.20.28 added update notifications, which you can turn off in **System Settings → Runtime**. No configuration changes are required. See the [changelog](CHANGELOG.md) for details and [GitHub Releases](https://github.com/StealthCat/blockinator-web/releases) for published versions.
+You can now keep query history by age alone. To keep a year of history, open **System Settings → DNS & logs → Query log retention**, set **Maximum age (days)** to `365`, and set **Maximum rows** to `0`. Allow enough storage for a year of queries.
 
-Back up your data before updating. Existing installations keep their settings. MySQL upgrades widen the query-name column automatically. Before migrating SQLite to MySQL, resolve any list or target names flagged as case-insensitive conflicts.
+You can also use a row limit alone or combine both limits. With both enabled, Blockinator removes records that exceed either limit. At least one limit must stay enabled. Existing settings carry over when you upgrade. See the [retention guide](docs/USER_GUIDE.md#retention) for supported ranges and pruning behavior.
+
+Back up your data before updating. MySQL upgrades widen the query-name column automatically. Before migrating SQLite to MySQL, resolve any list or target names flagged as case-insensitive conflicts.
 
 ## Features
 
@@ -89,7 +91,11 @@ docker compose logs --tail=100 blockinator caddy
 
 ## Updating
 
-From your existing `main` checkout, stop the stack and [back up your data](docs/OPERATIONS.md#data-and-backups), then update and rebuild:
+Check for releases in **System Settings → Runtime → Software updates**. Blockinator checks daily by default. You can select **Check now** or turn off automatic checks. Updates are installed manually.
+
+For [Docker Hub deployments](docs/INSTALLATION.md#updating-an-existing-docker-hub-deployment), pair `stealthcat128/blockinator:1.20.29` with the Compose and Caddy files from [`v1.20.29`](https://github.com/StealthCat/blockinator-web/tree/v1.20.29). The image supports Linux AMD64 and ARM64.
+
+For **source installations**, run the following commands from your `main` checkout. [Back up your data](docs/OPERATIONS.md#data-and-backups) after stopping the stack and before pulling changes.
 
 ```bash
 docker compose stop
@@ -112,7 +118,7 @@ Review release notes and preserve local edits. If Git reports a conflict, resolv
 | [Integration and API](docs/API.md) | Resolver configuration, authentication, and request/response examples |
 | [Development](docs/DEVELOPMENT.md) | Branch policy, tests, benchmarks, and releases |
 
-`main` contains stable code and current documentation; unreleased application work belongs on `dev`. Tags pin exact releases; Docker examples retain the previously published **1.20.1** image until a newer image is verified as published.
+The `main` branch contains stable code and current documentation. Documentation updates also increment the source version, so it can be ahead of the [latest published release](https://github.com/StealthCat/blockinator-web/releases/latest). Use a release tag for a fixed version.
 
 ## License
 

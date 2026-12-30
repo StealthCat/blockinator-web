@@ -2,6 +2,11 @@
 
 Versions 1.19.3–1.19.13 were assigned retrospectively to completed main-branch updates when version tracking was corrected in 1.19.13. These entries describe source changes, not separately published releases or Docker tags. The existing published v1.19.2 tag is unchanged and includes some subsequently numbered work.
 
+## 1.20.30 — Documentation for the v1.20.29 release
+
+1. Show how to keep a year of query history by age alone and link to the retention settings.
+2. Update the Docker Hub and fixed-version installation examples to pair the published `1.20.29` image with the `v1.20.29` configuration. This documentation revision changes only the source version and guides.
+
 ## 1.20.29 — Age-only query log retention
 
 1. Allow **Maximum rows** to be 0 under **System Settings → DNS & logs**, which turns the row limit off so query history is kept by age alone (for example 365 days regardless of row count). A non-zero row limit still ranges from 1,000 to 5,000,000.
