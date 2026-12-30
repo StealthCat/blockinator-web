@@ -2,6 +2,11 @@
 
 Versions 1.19.3–1.19.13 were assigned retrospectively to completed main-branch updates when version tracking was corrected in 1.19.13. These entries describe source changes, not separately published releases or Docker tags. The existing published v1.19.2 tag is unchanged and includes some subsequently numbered work.
 
+## 1.20.32 — Documentation for the v1.20.31 release
+
+1. Explain how to read the sidebar status card and find update settings on desktop and mobile.
+2. Pair the published Docker image `1.20.31` with the `v1.20.31` configuration in the README and installation examples.
+
 ## 1.20.31 — Sidebar service and update status
 
 1. Show service status, the installed version and the latest update check result together in the sidebar and mobile menu. Select the card to open Runtime settings.

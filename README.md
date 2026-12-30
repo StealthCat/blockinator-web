@@ -6,22 +6,25 @@
 
 Self-hosted DNS policy management with block lists, whitelists, schedules, and query history. Your DNS server sends query metadata; Blockinator returns an allow/block decision. Connect Technitium using the [companion plugin](https://github.com/StealthCat/blockinator-technitium).
 
-Current source version: **1.20.31** · [Latest release v1.20.29](https://github.com/StealthCat/blockinator-web/releases/tag/v1.20.29) · [Changelog](CHANGELOG.md)
+Current source version: **1.20.32** · [Latest release v1.20.31](https://github.com/StealthCat/blockinator-web/releases/tag/v1.20.31) · [Changelog](CHANGELOG.md)
 
-## What's new in v1.20.29
+## What's new in v1.20.31
 
-You can now keep query history by age alone. To keep a year of history, open **System Settings → DNS & logs → Query log retention**, set **Maximum age (days)** to `365`, and set **Maximum rows** to `0`. Allow enough storage for a year of queries.
+The card at the bottom of the sidebar shows service status, the installed version and the result of the last update check. On mobile, open **Menu** to see it.
 
-You can also use a row limit alone or combine both limits. With both enabled, Blockinator removes records that exceed either limit. At least one limit must stay enabled. Existing settings carry over when you upgrade. See the [retention guide](docs/USER_GUIDE.md#retention) for supported ranges and pruning behavior.
+- **Up to date** means your version matches or exceeds the latest stable release.
+- **Update available** shows your version and the newer release side by side. The card keeps showing the update after you dismiss the banner.
+- The card also shows when a check is pending, disabled or unsuccessful. A previously detected update stays visible if a later check fails.
 
-Back up your data before updating. MySQL upgrades widen the query-name column automatically. Before migrating SQLite to MySQL, resolve any list or target names flagged as case-insensitive conflicts.
+Select the card to open **System Settings → Runtime**. Under **Software updates**, select **Check now** or change the daily check setting. See [Update notifications](docs/USER_GUIDE.md#update-notifications) for details.
 
 ## Features
 
 - Target IPv4/IPv6 networks, individual clients, or PTR hostnames, with whitelist precedence and up to 32 recurring schedule windows per list or target in a shared timezone.
 - Apply scoped lists from the highest-priority scheduled target (endpoint → hostname → network), alongside global lists.
 - Import lists from URLs, files, or pasted rules, or manage domains manually.
-- Explain decisions with Policy Tester; search query history and view traffic and response-time statistics.
+- Explain decisions with Policy Tester, search query history and view traffic and response-time statistics.
+- [Retain query history](docs/USER_GUIDE.md#retention) by age, row count or both. To keep a year of history by age alone, set **Maximum age (days)** to `365` and **Maximum rows** to `0`. Allow enough storage for a year of queries.
 - Flush learned PTR identities and cached answers from **System Settings → Runtime** and refresh tracked clients in the background while preserving query history.
 - Use SQLite or MySQL, managed HTTPS through Caddy, administrator accounts, and named API keys.
 - Choose system, dark, or light themes in a responsive management console.
@@ -91,9 +94,11 @@ docker compose logs --tail=100 blockinator caddy
 
 ## Updating
 
-The bottom of the sidebar shows the installed version and update status. Select the status card to open **System Settings → Runtime**, then look under **Software updates**. Blockinator checks daily by default. You can select **Check now** or turn off automatic checks. Updates are installed manually.
+Back up your data before updating. MySQL upgrades widen the query-name column automatically. Before migrating SQLite to MySQL, resolve any list or target names flagged as case-insensitive conflicts.
 
-For [Docker Hub deployments](docs/INSTALLATION.md#updating-an-existing-docker-hub-deployment), pair `stealthcat128/blockinator:1.20.29` with the Compose and Caddy files from [`v1.20.29`](https://github.com/StealthCat/blockinator-web/tree/v1.20.29). The image supports Linux AMD64 and ARM64.
+Blockinator checks for releases daily by default. It never downloads or installs updates automatically. Review the [release notes](https://github.com/StealthCat/blockinator-web/releases/latest) before upgrading.
+
+For [Docker Hub deployments](docs/INSTALLATION.md#updating-an-existing-docker-hub-deployment), pair `stealthcat128/blockinator:1.20.31` with the Compose and Caddy files from [`v1.20.31`](https://github.com/StealthCat/blockinator-web/tree/v1.20.31). The image supports Linux AMD64 and ARM64.
 
 For **source installations**, run the following commands from your `main` checkout. [Back up your data](docs/OPERATIONS.md#data-and-backups) after stopping the stack and before pulling changes.
 

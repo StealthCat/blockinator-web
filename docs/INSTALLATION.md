@@ -4,8 +4,8 @@
 
 For the recommended stable `main` setup, follow the README. This guide covers [Docker Hub](#docker-hub-with-docker-compose-and-caddy), [fixed release tags](#fixed-version-installation-optional), and [moving an existing tag checkout to main](#moving-an-existing-tag-checkout-to-main).
 
-Published image: **`stealthcat128/blockinator`**. Release `1.20.29` and `latest`
-support **Linux AMD64 and ARM64**. The examples pin `1.20.29` for predictable
+Published image: **`stealthcat128/blockinator`**. Release `1.20.31` and `latest`
+support **Linux AMD64 and ARM64**. The examples pin `1.20.31` for predictable
 upgrades. Pulling `latest` does not update an already-running container.
 
 Use this alternative if you prefer a prebuilt image instead of building from the
@@ -21,14 +21,14 @@ commands on the Docker host. Use `sudo` for Docker if your account requires it.
 ### 1. Get the matching deployment configuration
 
 ```bash
-git clone --branch v1.20.29 --single-branch https://github.com/StealthCat/blockinator-web.git
+git clone --branch v1.20.31 --single-branch https://github.com/StealthCat/blockinator-web.git
 cd blockinator-web
 ```
 
 The recommended source build tracks stable `main` as described in the README.
-This prebuilt-image alternative pins the Compose and Caddy configuration to the `v1.20.29` release
+This prebuilt-image alternative pins the Compose and Caddy configuration to the `v1.20.31` release
 tag. A detached HEAD is expected. The application will be pulled from the matching
-`1.20.29` Docker image; no local image build is needed.
+`1.20.31` Docker image; no local image build is needed.
 
 ### 2. Create first-run credentials
 
@@ -44,7 +44,7 @@ Create an override alongside `docker-compose.yml`:
 cat > docker-compose.hub.yml <<'EOF'
 services:
   blockinator:
-    image: stealthcat128/blockinator:1.20.29
+    image: stealthcat128/blockinator:1.20.31
 EOF
 ```
 
@@ -92,7 +92,7 @@ docker run -d \
   -e FORWARDED_ALLOW_IPS=127.0.0.1 \
   -p 8080:8080 \
   -v blockinator-data:/data \
-  stealthcat128/blockinator:1.20.29
+  stealthcat128/blockinator:1.20.31
 ```
 
 Open **`http://DOCKER-HOST:8080/`**. The administrator login and plugin API key are
@@ -117,14 +117,14 @@ Back up your data before upgrading; see [Data and backups](OPERATIONS.md#data-an
 For Compose, stop the stack for a consistent SQLite backup, preserve `./data` and
 `.env`, check out the matching release tag, and set the image tag in
 `docker-compose.hub.yml` to the same version without the `v` prefix. For the current
-release, use `v1.20.29` for Git and `1.20.29` for Docker:
+release, use `v1.20.31` for Git and `1.20.31` for Docker:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.hub.yml stop
 # Back up ./data and .env now; back up remote MySQL separately if used.
-git fetch origin tag v1.20.29
-git checkout --detach v1.20.29
-# Set image: stealthcat128/blockinator:1.20.29 in docker-compose.hub.yml.
+git fetch origin tag v1.20.31
+git checkout --detach v1.20.31
+# Set image: stealthcat128/blockinator:1.20.31 in docker-compose.hub.yml.
 docker compose -f docker-compose.yml -f docker-compose.hub.yml pull
 docker compose -f docker-compose.yml -f docker-compose.hub.yml up -d --no-build
 ```
@@ -179,18 +179,18 @@ git pull --ff-only
 To build the exact published release instead of tracking stable updates:
 
 ```bash
-git clone --branch v1.20.29 --single-branch https://github.com/StealthCat/blockinator-web.git
+git clone --branch v1.20.31 --single-branch https://github.com/StealthCat/blockinator-web.git
 cd blockinator-web
 ```
 
 Continue with [first-run credentials](../README.md#2-create-first-run-credentials) and the
 remaining README setup steps. A detached HEAD is normal when checking out a tag.
-For a later release, stop and back up the deployment, replace `v1.20.29` in both
+For a later release, stop and back up the deployment, replace `v1.20.31` in both
 commands below with the desired published tag, then rebuild:
 
 ```bash
-git fetch origin tag v1.20.29
-git checkout --detach v1.20.29
+git fetch origin tag v1.20.31
+git checkout --detach v1.20.31
 docker compose up -d --build
 ```
 

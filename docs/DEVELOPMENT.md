@@ -133,7 +133,7 @@ For installation instructions, see [Docker Hub installation](INSTALLATION.md).
 The `Publish Docker Hub` GitHub Actions workflow builds published stable release
 source for `linux/amd64` and `linux/arm64`, after the SQLite/Docker and MySQL test
 jobs pass. Images are published to `stealthcat128/blockinator` with a version tag
-such as `1.20.29`. The `latest` image tag is updated only when that version is the
+such as `1.20.31`. The `latest` image tag is updated only when that version is the
 current latest GitHub release. Publishing an older release does not move `latest`.
 
 Maintainers must add a Docker Hub access token with write permission as the
@@ -142,13 +142,13 @@ Do not commit the token or put it in application environment files.
 
 New published releases trigger the workflow. For an existing release, open
 **Actions → Publish Docker Hub → Run workflow**, select `main`, and enter the
-published tag (for example, `v1.20.29`). The workflow resolves the tag once and
+published tag (for example, `v1.20.31`). The workflow resolves the tag once and
 uses that exact commit for testing and building. Drafts and prereleases are rejected.
 
 Once the workflow succeeds, pull the application image with:
 
 ```bash
-docker pull stealthcat128/blockinator:1.20.29
+docker pull stealthcat128/blockinator:1.20.31
 ```
 
 The image contains the Blockinator application; Caddy remains a separate service.
