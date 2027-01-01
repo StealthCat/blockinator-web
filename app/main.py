@@ -40,7 +40,7 @@ from .updates import UpdateChecker, UpdateStatus
 BASE_DIR = Path(__file__).resolve().parent
 log = logging.getLogger("blockinator")
 
-APP_VERSION = "1.20.37"
+APP_VERSION = "1.20.38"
 
 DNS_RECORD_TYPE_OPTIONS = (
     ("A", "IPv4 host addresses"),

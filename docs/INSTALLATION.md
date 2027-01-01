@@ -4,8 +4,8 @@
 
 For the recommended stable `main` setup, follow the README. This guide covers [Docker Hub](#docker-hub-with-docker-compose-and-caddy), [fixed release tags](#fixed-version-installation-optional), and [moving an existing tag checkout to main](#moving-an-existing-tag-checkout-to-main).
 
-Published image: **`stealthcat128/blockinator`**. Release `1.20.35` and `latest`
-support **Linux AMD64 and ARM64**. The examples pin `1.20.35` for predictable
+Published image: **`stealthcat128/blockinator`**. Release `1.20.37` and `latest`
+support **Linux AMD64 and ARM64**. The examples pin `1.20.37` for predictable
 upgrades. Pulling `latest` does not update an already-running container.
 
 Use this alternative if you prefer a prebuilt image instead of building from the
@@ -21,14 +21,14 @@ commands on the Docker host. Use `sudo` for Docker if your account requires it.
 ### 1. Get the matching deployment configuration
 
 ```bash
-git clone --branch v1.20.35 --single-branch https://github.com/StealthCat/blockinator-web.git
+git clone --branch v1.20.37 --single-branch https://github.com/StealthCat/blockinator-web.git
 cd blockinator-web
 ```
 
 The recommended source build tracks stable `main` as described in the README.
-This prebuilt-image alternative pins the Compose and Caddy configuration to the `v1.20.35` release
+This prebuilt-image alternative pins the Compose and Caddy configuration to the `v1.20.37` release
 tag. A detached HEAD is expected. The application will be pulled from the matching
-`1.20.35` Docker image; no local image build is needed.
+`1.20.37` Docker image; no local image build is needed.
 
 ### 2. Create first-run credentials
 
@@ -44,7 +44,7 @@ Create an override alongside `docker-compose.yml`:
 cat > docker-compose.hub.yml <<'EOF'
 services:
   blockinator:
-    image: stealthcat128/blockinator:1.20.35
+    image: stealthcat128/blockinator:1.20.37
 EOF
 ```
 
@@ -92,7 +92,7 @@ docker run -d \
   -e FORWARDED_ALLOW_IPS=127.0.0.1 \
   -p 8080:8080 \
   -v blockinator-data:/data \
-  stealthcat128/blockinator:1.20.35
+  stealthcat128/blockinator:1.20.37
 ```
 
 Open **`http://DOCKER-HOST:8080/`**. The administrator login and plugin API key are
@@ -113,20 +113,20 @@ docker inspect --format '{{.State.Health.Status}}' blockinator
 
 ## Updating an existing Docker Hub deployment
 
-**Upgrading to 1.20.35** requires the matching Compose and Caddy bootstrap files. Recreate both services together so Caddy can communicate with Blockinator over loopback. Keep all other containers in separate network namespaces. If you use hostname targets, review [forward confirmation and unverified clients](USER_GUIDE.md#reverse-dns) before upgrading.
+**Upgrading to 1.20.37** requires the matching Compose and Caddy bootstrap files. Recreate both services together so Caddy can communicate with Blockinator over loopback. Keep all other containers in separate network namespaces. If you use hostname targets, review [forward confirmation and unverified clients](USER_GUIDE.md#reverse-dns) before upgrading.
 
 Back up your data before upgrading; see [Data and backups](OPERATIONS.md#data-and-backups).
 For Compose, stop the stack for a consistent SQLite backup, preserve `./data` and
 `.env`, check out the matching release tag, and set the image tag in
 `docker-compose.hub.yml` to the same version without the `v` prefix. For the current
-release, use `v1.20.35` for Git and `1.20.35` for Docker:
+release, use `v1.20.37` for Git and `1.20.37` for Docker:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.hub.yml stop
 # Back up ./data and .env now; back up remote MySQL separately if used.
-git fetch origin tag v1.20.35
-git checkout --detach v1.20.35
-# Set image: stealthcat128/blockinator:1.20.35 in docker-compose.hub.yml.
+git fetch origin tag v1.20.37
+git checkout --detach v1.20.37
+# Set image: stealthcat128/blockinator:1.20.37 in docker-compose.hub.yml.
 docker compose -f docker-compose.yml -f docker-compose.hub.yml pull
 docker compose -f docker-compose.yml -f docker-compose.hub.yml up -d --no-build --force-recreate
 ```
@@ -158,6 +158,7 @@ method automatically updates a running deployment.
 | --- | --- |
 | `Set a unique ADMIN_PASSWORD ... before first startup` | Supply `.env` via `--env-file` (standalone) or Compose; use a non-example password of at least 12 characters. A bare `docker run stealthcat128/blockinator` does not supply credentials. |
 | `Set a unique POLICY_API_KEY ... before first startup` | Set a non-example API key of at least 24 characters. Both bootstrap values are required for a fresh database. |
+| Caddy shows HTTP 503 on startup | Wait for Blockinator to restore the saved HTTP and TLS settings. If the message persists, check both service logs, the matching Compose and bootstrap files, and any uploaded certificates. |
 | Container runs but the console is unreachable | Publish the port with `-p 8080:8080` for standalone Docker; check host firewall rules and container logs. |
 | Port already allocated / container name already in use | An existing deployment may already occupy that port/name. Choose another host port/name or deliberately replace the old deployment; do not run both examples unchanged on the same host. |
 | New environment password does not change the login | Credentials are already stored in the database. Manage them through **Access & Security**; preserve the database. |
@@ -181,18 +182,18 @@ git pull --ff-only
 To build the exact published release instead of tracking stable updates:
 
 ```bash
-git clone --branch v1.20.35 --single-branch https://github.com/StealthCat/blockinator-web.git
+git clone --branch v1.20.37 --single-branch https://github.com/StealthCat/blockinator-web.git
 cd blockinator-web
 ```
 
 Continue with [first-run credentials](../README.md#2-create-first-run-credentials) and the
 remaining README setup steps. A detached HEAD is normal when checking out a tag.
-For a later release, stop and back up the deployment, replace `v1.20.35` in both
+For a later release, stop and back up the deployment, replace `v1.20.37` in both
 commands below with the desired published tag, then rebuild:
 
 ```bash
-git fetch origin tag v1.20.35
-git checkout --detach v1.20.35
+git fetch origin tag v1.20.37
+git checkout --detach v1.20.37
 docker compose up -d --build --force-recreate
 ```
 

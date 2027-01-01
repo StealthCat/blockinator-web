@@ -6,7 +6,7 @@
 
 Self-hosted DNS policy management with block lists, whitelists, schedules, and query history. Your DNS server sends query metadata; Blockinator returns an allow/block decision. Connect Technitium using the [companion plugin](https://github.com/StealthCat/blockinator-technitium).
 
-Current source version: **1.20.37** · [Latest release](https://github.com/StealthCat/blockinator-web/releases/latest) · [Changelog](CHANGELOG.md)
+Current source version: **1.20.38** · [Latest release v1.20.37](https://github.com/StealthCat/blockinator-web/releases/tag/v1.20.37) · [Changelog](CHANGELOG.md)
 
 ## Security updates in 1.20.34 through 1.20.37
 
@@ -106,7 +106,7 @@ Back up your data before updating. MySQL upgrades widen the query-name column au
 
 Blockinator checks for releases daily by default. It never downloads or installs updates automatically. Review the [release notes](https://github.com/StealthCat/blockinator-web/releases/latest) before upgrading.
 
-For [Docker Hub deployments](docs/INSTALLATION.md#updating-an-existing-docker-hub-deployment), pair `stealthcat128/blockinator:1.20.35` with the Compose and Caddy files from [`v1.20.35`](https://github.com/StealthCat/blockinator-web/tree/v1.20.35). The image supports Linux AMD64 and ARM64.
+For [Docker Hub deployments](docs/INSTALLATION.md#updating-an-existing-docker-hub-deployment), pair `stealthcat128/blockinator:1.20.37` with the Compose and Caddy files from [`v1.20.37`](https://github.com/StealthCat/blockinator-web/tree/v1.20.37). The image supports Linux AMD64 and ARM64.
 
 For **source installations**, run the following commands from your `main` checkout. [Back up your data](docs/OPERATIONS.md#data-and-backups) after stopping the stack and before pulling changes.
 

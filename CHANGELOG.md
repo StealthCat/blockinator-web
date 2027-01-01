@@ -2,6 +2,11 @@
 
 Versions 1.19.3–1.19.13 were assigned retrospectively to completed main-branch updates when version tracking was corrected in 1.19.13. These entries describe source changes, not separately published releases or Docker tags. The existing published v1.19.2 tag is unchanged and includes some subsequently numbered work.
 
+## 1.20.38 — Deployment documentation for v1.20.37
+
+1. Pin Docker Hub and fixed-version installation examples to the published 1.20.37 image and matching Git tag.
+2. Explain the temporary HTTP 503 response while the saved TLS settings are restored. This revision updates documentation and source version metadata only.
+
 ## 1.20.37 — Session and API key revocation, list integrity and startup protection
 
 1. Serialize login and session creation with credential changes. Commit password updates and session revocation together. Prevent overlapping API key reloads from restoring revoked keys.

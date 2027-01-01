@@ -294,5 +294,5 @@ Run one application process. Policy snapshots, cache state, and background worke
 - Back up the remote database separately when using MySQL.
 - Protect PTR/reverse-DNS infrastructure if hostname-based policy is enabled.
 - Keep port 2019 private. Only Caddy and Blockinator should share a network namespace. Attach resolvers to the Compose network as separate containers. They can reach `blockinator:8080` through the network alias.
-- When upgrading to 1.20.35, use the matching Caddy bootstrap and Compose files, then recreate both containers together. For source installs use `docker compose up -d --build --force-recreate`. Keep the original data volumes and environment.
+- When upgrading to 1.20.37, use the matching Caddy bootstrap and Compose files, then recreate both containers together. For source installs use `docker compose up -d --build --force-recreate`. Keep the original data volumes and environment.
 - Use MySQL TLS when the database connection crosses an untrusted network.
