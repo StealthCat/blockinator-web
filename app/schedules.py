@@ -6,6 +6,14 @@ from datetime import time
 MAX_SCHEDULE_WINDOWS = 32
 
 
+def parse_schedule_time(text: str) -> time:
+    # Some Python versions accept 24:00 as midnight. Never silently shift
+    # a filtering or exemption window to the start of the same day.
+    if not isinstance(text, str) or not re.fullmatch(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]', text):
+        raise ValueError('Schedule start and end must use HH:MM local times without seconds or offsets')
+    return time.fromisoformat(text)
+
+
 def extra_schedule_windows(value):
     if not value:
         return []
@@ -25,11 +33,5 @@ def extra_schedule_windows(value):
             raise ValueError('Select at least one valid day for each window')
         window['days'] = sorted(set(days))
         for key in ('start', 'end'):
-            text = window[key]
-            if not isinstance(text, str) or not re.fullmatch(r'[0-2][0-9]:[0-5][0-9]', text):
-                raise ValueError('Schedule start and end must use HH:MM local times without seconds or offsets')
-            try:
-                time.fromisoformat(text)
-            except ValueError as exc:
-                raise ValueError('Schedule start and end must be valid HH:MM times') from exc
+            parse_schedule_time(window[key])
     return windows

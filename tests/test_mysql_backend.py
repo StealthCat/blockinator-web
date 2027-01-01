@@ -125,7 +125,7 @@ def test_mysql_query_logger_upsert_and_retention():
     engine = PolicyEngine(db)
     engine.ptr_resolver.rdns.lookup = lambda address: ReverseDnsResult(
         "resolved",
-        hostname="client.home.arpa",
+        hostname="client.home.arpa", expires_at=time.time() + 300,
     )
 
     for qname in ("one.example.com", "two.example.com"):

@@ -52,6 +52,13 @@ API_KEY_SCRYPT_N, API_KEY_SCRYPT_R, API_KEY_SCRYPT_P = 2**13, 8, 1
 API_KEY_SALT_SETTING = "api_key_kdf_salt"
 API_KEY_HASH_PREFIX = f"scrypt${API_KEY_SCRYPT_N}${API_KEY_SCRYPT_R}${API_KEY_SCRYPT_P}$"
 _API_KEY_CACHE_LIMIT = 256
+_API_KEY_BURST = 16
+_API_KEY_RATE = 4  # new derivations per second per process
+_DUMMY_PASSWORD_HASH = hash_password(_b64_token())
+
+
+class ApiKeyBusy(Exception):
+    """A cold API key must retry when the verification budget is exhausted."""
 
 
 def hash_api_key(raw: str, salt: bytes) -> str:
@@ -92,6 +99,9 @@ class AuthManager:
     def __init__(self, db: Database, bootstrap: bool = True) -> None:
         self.db = db
         self._api_lock = threading.RLock()
+        self._api_slots = threading.BoundedSemaphore(2)
+        self._api_budget = float(_API_KEY_BURST)
+        self._api_refill = time.monotonic()
         self._api_keys: dict[str, dict[str, Any]] = {}
         self._verified_api_keys: dict[str, str] = {}
         self._rejected_api_keys: dict[str, None] = {}
@@ -206,7 +216,8 @@ class AuthManager:
                 "SELECT id,username,password_hash FROM admin_users WHERE username=? COLLATE NOCASE",
                 (username.strip(),),
             ).fetchone()
-        if row and verify_password(password, row["password_hash"]):
+        valid = verify_password(password, row["password_hash"] if row else _DUMMY_PASSWORD_HASH)
+        if row and valid:
             return int(row["id"]), str(row["username"])
         return None
 
@@ -321,8 +332,20 @@ class AuthManager:
             hashed = self._verified_api_keys.get(raw)
             if hashed is None and raw in self._rejected_api_keys:
                 return None
+            if hashed is None:
+                # Bound both sustained CPU and simultaneous scrypt memory use.
+                # Cached resolvers never wait for a slot or spend this budget.
+                now = time.monotonic()
+                self._api_budget = min(_API_KEY_BURST, self._api_budget + (now - self._api_refill) * _API_KEY_RATE)
+                self._api_refill = now
+                if self._api_budget < 1 or not self._api_slots.acquire(blocking=False):
+                    raise ApiKeyBusy
+                self._api_budget -= 1
         if hashed is None:
-            hashed = self._api_key_digest(raw)
+            try:
+                hashed = self._api_key_digest(raw)
+            finally:
+                self._api_slots.release()
         with self._api_lock:
             info = self._api_keys.get(hashed)
         if info is None:

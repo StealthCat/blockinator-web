@@ -48,9 +48,9 @@ def test_reload_keeps_identity_removed_while_rebuilding(tmp_path, monkeypatch):
     db, engine = _engine(tmp_path)
     try:
         with db.connect() as con:
-            con.execute("INSERT INTO client_identities(client_ip,client_name) VALUES('192.0.2.7','kids-ipad.lan')")
+            con.execute("INSERT INTO client_identities(client_ip,client_name,verified_until) VALUES('192.0.2.7','kids-ipad.lan',4102444800)")
         engine.reload()
-        assert engine.snapshot.client_identities.get("192.0.2.7") == "kids-ipad.lan"
+        assert engine.known_client_name("192.0.2.7") == "kids-ipad.lan"
 
         real_snapshot = policy_module.PolicySnapshot
 

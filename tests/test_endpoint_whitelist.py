@@ -104,7 +104,7 @@ def test_any_scheduled_whitelist_wins_over_more_specific_or_older_targets(tmp_pa
         con.execute("INSERT INTO scopes(name,kind,target) VALUES('filtered-wildcard','hostname','*.kids.home.arpa')")
         con.execute("INSERT INTO scopes(name,kind,target) VALUES('filtered-net','network',?)",
                     ('2001:db8:1::/64' if ':' in address else '192.0.2.0/24',))
-        con.execute('INSERT INTO client_identities(client_ip,client_name) VALUES(?,?)', (address, 'pc.kids.home.arpa'))
+        con.execute('INSERT INTO client_identities(client_ip,client_name,verified_until) VALUES(?,?,4102444800)', (address, 'pc.kids.home.arpa'))
         wid = con.execute("""INSERT INTO scopes(name,kind,target,whitelisted,schedule_enabled,
             schedule_days,schedule_start,schedule_end) VALUES('Exempt',?,?,1,1,'0','22:00','06:00')""", (kind, target)).lastrowid
     engine = PolicyEngine(db)

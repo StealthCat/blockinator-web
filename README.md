@@ -6,7 +6,11 @@
 
 Self-hosted DNS policy management with block lists, whitelists, schedules, and query history. Your DNS server sends query metadata; Blockinator returns an allow/block decision. Connect Technitium using the [companion plugin](https://github.com/StealthCat/blockinator-technitium).
 
-Current source version: **1.20.32** · [Latest release v1.20.31](https://github.com/StealthCat/blockinator-web/releases/tag/v1.20.31) · [Changelog](CHANGELOG.md)
+Current source version: **1.20.33** · [Latest release](https://github.com/StealthCat/blockinator-web/releases/latest) · [Changelog](CHANGELOG.md)
+
+## Security update in 1.20.33
+
+Hostname targets now require matching reverse and forward DNS. Clients without a verified name can encounter additional blocks. Check [Reverse DNS](docs/USER_GUIDE.md#reverse-dns) before upgrading if you use hostname targets.
 
 ## What's new in v1.20.31
 

@@ -230,7 +230,11 @@ PTR identities are used for:
 - Endpoint selectors; and
 - Query Log client searching.
 
-The first evaluated request from a previously unknown client never waits for PTR. Hostname policy can begin applying as soon as the background resolver learns the name.
+Blockinator confirms that the PTR hostname resolves back to the client through an A record for IPv4 or AAAA for IPv6. The earlier DNS expiry or the configured refresh limit ends that verification. Failed refreshes revoke the name. After upgrading from an earlier version, previously learned names require a fresh check.
+
+The first request never waits for DNS. While a client has no verified name, including when records are missing or disagree, a domain blocked by any active hostname policy receives the reason `hostname_unverified`. An allow list on one potential hostname cannot override a block on another. Unrelated queries follow the usual rules. Exact IP targets, active IP and network whitelist exemptions, global pause and ignored record types retain priority.
+
+For clients without working reverse and forward DNS, use an exact endpoint to specify the intended policy. Only use hostname exemptions in zones whose DNS records you trust.
 
 A wildcard such as:
 

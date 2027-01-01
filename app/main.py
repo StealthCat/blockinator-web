@@ -8,7 +8,7 @@ import os
 import re
 import secrets
 import urllib.error
-from datetime import datetime, time as dt_time, timezone
+from datetime import datetime, timezone
 from time import perf_counter_ns
 from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
@@ -19,9 +19,9 @@ from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from .schedules import extra_schedule_windows, MAX_SCHEDULE_WINDOWS
+from .schedules import extra_schedule_windows, parse_schedule_time, MAX_SCHEDULE_WINDOWS
 from .ui import icon, query_details_html
-from .auth import AuthManager, SESSION_COOKIE, SESSION_TTL_SECONDS
+from .auth import ApiKeyBusy, AuthManager, SESSION_COOKIE, SESSION_TTL_SECONDS
 from .blocklists import MAX_BYTES, fetch_url, normalize_domain, parse_blocklist
 from .safe_fetch import validate_source_url
 from .admin import blocking_action, admin_action, run_admin, BodyLimitMiddleware, login_limiter, console_read, MAX_FORM_FIELDS
@@ -40,7 +40,7 @@ from .updates import UpdateChecker, UpdateStatus
 BASE_DIR = Path(__file__).resolve().parent
 log = logging.getLogger("blockinator")
 
-APP_VERSION = "1.20.32"
+APP_VERSION = "1.20.33"
 
 DNS_RECORD_TYPE_OPTIONS = (
     ("A", "IPv4 host addresses"),
@@ -348,13 +348,8 @@ def parse_schedule_form(form, label: str = "block list") -> tuple[bool, str, str
     end = str(form.get("schedule_end", "00:00")).strip() or "00:00"
     tz_name = str(form.get("schedule_timezone", "UTC")).strip() or "UTC"
 
-    try:
-        if not re.fullmatch(r"[0-2][0-9]:[0-5][0-9]", start) or not re.fullmatch(r"[0-2][0-9]:[0-5][0-9]", end):
-            raise ValueError("Use HH:MM local times without seconds or offsets")
-        dt_time.fromisoformat(start)
-        dt_time.fromisoformat(end)
-    except ValueError as exc:
-        raise ValueError("Schedule start and end must use HH:MM local times without seconds or offsets") from exc
+    parse_schedule_time(start)
+    parse_schedule_time(end)
 
     try:
         ZoneInfo(tz_name)
@@ -817,7 +812,10 @@ def page(request: Request, title: str, active: str, body: str, session=None) -> 
 </html>""")
 
 def api_key_ok(raw: str | None):
-    info = auth.verify_api_key(raw)
+    try:
+        info = auth.verify_api_key(raw)
+    except ApiKeyBusy:
+        raise HTTPException(429, "API key verification busy", headers={"Retry-After": "1"}) from None
     if not info:
         raise HTTPException(status_code=401, detail="invalid API key")
     return info
@@ -3156,7 +3154,7 @@ def policy_test_page(request: Request, client: str = "", domain: str = "", recor
               <p><b>{esc(decision["reason"])}</b> · {esc(format_timestamp_for_timezone(result["time"], zone))}</p>
               <dl class="policy-explanation"><div><dt>Winning target</dt><dd>{esc(decision.get("matched_scope") or "None")}</dd></div>
               <div><dt>Winning list / domain</dt><dd>{esc(decision.get("matched_list") or "None")} · {esc(decision.get("matched_domain") or "—")}</dd></div>
-              <div><dt>Learned PTR hostname</dt><dd>{esc(result["hostname"] or "Not currently known; hostname targets cannot match yet")}</dd></div></dl>
+              <div><dt>Learned PTR hostname</dt><dd>{esc(result["hostname"] or "Unverified. Active hostname restrictions may apply.")}</dd></div></dl>
               <p class="panel-help">An active whitelist target overrides filtering targets. Otherwise the highest-priority matching target (endpoint, then hostname, then network) supplies scoped lists and pause behavior. Global lists still apply; whitelist domains win. Global pause and ignored types bypass filtering.</p>
               <h4>Matching targets and schedules</h4><div class="table-wrap"><table><thead><tr><th>Target</th><th>Mode</th><th>Schedule</th></tr></thead><tbody>{scope_rows}</tbody></table></div>
               <h4>Applicable lists before bypass rules</h4><div class="table-wrap"><table><thead><tr><th>List</th><th>Type</th><th>Schedule</th><th>Domain match</th></tr></thead><tbody>{list_rows}</tbody></table></div></section>'''
@@ -3823,7 +3821,7 @@ def settings_page(request: Request):
             <input type="hidden" name="csrf_token" value="{esc(s.csrf_token)}">
             <button type="submit" class="small-button">Flush PTR cache</button>
           </form>
-          <p class="panel-help">Clear learned hostnames and cached misses, then retry tracked clients in the background. Query history is preserved. Hostname targets cannot match until fresh PTR answers arrive.</p>
+          <p class="panel-help">Clear learned hostnames and cached misses, then retry tracked clients in the background. Query history is preserved. Until forward and reverse DNS agree, hostname restrictions may apply and hostname exemptions are unavailable.</p>
           {f'<div class="list-warning"><b>PTR resolver error:</b> {esc(ptr_status["last_error"])}</div>' if ptr_status["last_error"] else ""}
         </section>
       </section>

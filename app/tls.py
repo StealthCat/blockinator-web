@@ -572,6 +572,7 @@ class TlsManager:
                 "policies": [
                     {
                         "subjects": [settings.hostname],
+                        "key_type": "p384",
                         "issuers": [issuer],
                     }
                 ]

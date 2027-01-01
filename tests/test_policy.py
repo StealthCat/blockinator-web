@@ -595,14 +595,14 @@ def test_exact_reverse_dns_hostname_scope_blocks_assigned_list():
         )
         con.execute(
             """
-            INSERT INTO client_identities(client_ip,client_name)
-            VALUES('192.168.1.42','desktop-01.home.arpa')
+            INSERT INTO client_identities(client_ip,client_name,verified_until)
+            VALUES('192.168.1.42','desktop-01.home.arpa',4102444800)
             """
         )
 
     e = PolicyEngine(db)
     assert e.decide("192.168.1.42", "hostname.example.com").block is True
-    assert e.decide("192.168.1.43", "hostname.example.com").block is False
+    assert e.decide("192.168.1.43", "hostname.example.com").reason == "hostname_unverified"
     e.close()
     td.cleanup()
 
@@ -634,8 +634,8 @@ def test_wildcard_reverse_dns_hostname_scope_matches_suffix():
         )
         con.executemany(
             """
-            INSERT INTO client_identities(client_ip,client_name)
-            VALUES(?,?)
+            INSERT INTO client_identities(client_ip,client_name,verified_until)
+            VALUES(?,?,4102444800)
             """,
             [
                 ("192.168.1.50", "tablet.kids.home.arpa"),
@@ -667,8 +667,8 @@ def test_exact_endpoint_precedes_paused_hostname_scope():
         )
         con.execute(
             """
-            INSERT INTO client_identities(client_ip,client_name)
-            VALUES('192.168.1.42','desktop-01.home.arpa')
+            INSERT INTO client_identities(client_ip,client_name,verified_until)
+            VALUES('192.168.1.42','desktop-01.home.arpa',4102444800)
             """
         )
     e.reload()
@@ -695,8 +695,8 @@ def test_active_hostname_scope_precedes_paused_network():
         )
         con.execute(
             """
-            INSERT INTO client_identities(client_ip,client_name)
-            VALUES('192.168.1.42','desktop-01.home.arpa')
+            INSERT INTO client_identities(client_ip,client_name,verified_until)
+            VALUES('192.168.1.42','desktop-01.home.arpa',4102444800)
             """
         )
     e.reload()
@@ -738,8 +738,8 @@ def test_scheduled_hostname_scope_only_applies_inside_window():
         )
         con.execute(
             """
-            INSERT INTO client_identities(client_ip,client_name)
-            VALUES('192.168.1.60','student.home.arpa')
+            INSERT INTO client_identities(client_ip,client_name,verified_until)
+            VALUES('192.168.1.60','student.home.arpa',4102444800)
             """
         )
 

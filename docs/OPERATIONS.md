@@ -209,7 +209,7 @@ Security features include:
 | `RDNS_NEGATIVE_TTL_SECONDS` | Negative PTR cache lifetime | `60` |
 | `RDNS_WORKERS` | Concurrent cache/UI PTR workers | `12` |
 | `RDNS_RESOLVER_WORKERS` | Durable parallel PTR-resolution workers | `8` |
-| `RDNS_RESOLVED_REFRESH_SECONDS` | Refresh interval for resolved PTR names | `86400` |
+| `RDNS_RESOLVED_REFRESH_SECONDS` | Maximum identity lifetime, capped by PTR and forward DNS expiry | `86400` |
 | `RDNS_NO_PTR_REFRESH_SECONDS` | Recheck interval for authoritative no-PTR results | `21600` |
 | `RDNS_RECONCILE_SECONDS` | Durable PTR scheduler/reconciliation interval | `1` |
 | `TLS_RECONCILE_SECONDS` | Caddy/TLS reconciliation interval | `30` |
@@ -289,7 +289,8 @@ Run one application process. Policy snapshots, cache state, and background worke
 - Replace bootstrap credentials before first startup.
 - Rotate administrator credentials and API keys from **Access & Security**.
 - Prefer HTTPS for both the control panel and policy API.
-- Keep `./data` private and backed up.
+- Keep `./data` private and backed up. On POSIX hosts, use a dedicated directory owned by the service account with mode `0700`. The app restricts the SQLite database and sidecars to `0600` and leaves existing parent directory permissions unchanged. Use filesystem ACLs on Windows.
+- Caddy generates P-384 keys for new ACME certificates. Existing certificates stay in place until renewal. Uploaded keys are unchanged.
 - Back up the remote database separately when using MySQL.
 - Protect PTR/reverse-DNS infrastructure if hostname-based policy is enabled.
 - Do not expose Caddy's internal admin API.

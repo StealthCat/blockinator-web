@@ -14,7 +14,7 @@ def test_scoped_lists_follow_winning_target(tmp_path, address, network, host_tar
     with db.connect() as con:
         network_id = con.execute("INSERT INTO scopes(name,kind,target) VALUES('network','network',?)",(network,)).lastrowid
         host_id = con.execute("INSERT INTO scopes(name,kind,target) VALUES('host','hostname',?)",(host_target,)).lastrowid
-        con.execute('INSERT INTO client_identities(client_ip,client_name) VALUES(?,?)',(address,'pc.home.arpa'))
+        con.execute('INSERT INTO client_identities(client_ip,client_name,verified_until) VALUES(?,?,4102444800)',(address,'pc.home.arpa'))
         ids = {}
         for name, global_flag, kind, domain in [('network-block',0,'block','network.example'),('network-allow',0,'whitelist','host.example'),('host-block',0,'block','host.example'),('global-block',1,'block','global.example')]:
             ids[name] = con.execute('INSERT INTO blocklists(name,use_globally,list_type) VALUES(?,?,?)',(name,global_flag,kind)).lastrowid

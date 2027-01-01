@@ -2,6 +2,13 @@
 
 Versions 1.19.3–1.19.13 were assigned retrospectively to completed main-branch updates when version tracking was corrected in 1.19.13. These entries describe source changes, not separately published releases or Docker tags. The existing published v1.19.2 tag is unchanged and includes some subsequently numbered work.
 
+## 1.20.33 — Hostname policy and authentication security
+
+1. Require forward confirmation of PTR names, limit identity lifetime to both DNS answers and the refresh interval, and revoke names on lookup failures. Recheck previously learned identities after upgrade.
+2. Enforce possible hostname blocks for unverified clients without waiting for DNS. Preserve exact endpoint priority and active IP and network exemptions. Reject ambiguous `24:00` schedule boundaries consistently across Python versions.
+3. Bound the rate and concurrency of uncached API key checks. Verify a password hash even for unknown administrator names and recheck the session after reading admin forms.
+4. Restrict SQLite files on POSIX systems and use a private container umask. Select P-384 for new Caddy ACME certificate keys.
+
 ## 1.20.32 — Documentation for the v1.20.31 release
 
 1. Explain how to read the sidebar status card and find update settings on desktop and mobile.

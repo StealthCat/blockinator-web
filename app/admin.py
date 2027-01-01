@@ -65,20 +65,25 @@ def admin_action(require_session):
         @wraps(function)
         async def wrapped(*args, **kwargs):
             request = kwargs["request"]
-            session = await run_admin(require_session, request)
+            await run_admin(require_session, request)
             part_limit = MAX_BYTES if request.url.path.startswith("/admin/lists") else 1024 * 1024
             async with request.form(max_files=4, max_fields=MAX_FORM_FIELDS, max_part_size=part_limit) as form:
                 token = str(form.get("csrf_token", ""))
-                # compare_digest rejects non-ASCII str input with TypeError; compare
-                # bytes so a malformed token is a 403, not a 500.
-                if not token or not secrets.compare_digest(
-                    token.encode("utf-8"), str(session.csrf_token).encode("utf-8")
-                ):
-                    raise HTTPException(403, "invalid CSRF token")
-                request.state.admin_session = session
-                request.state.admin_form = form
+
+                def authorized_action():
+                    # The session may have expired or been revoked during the
+                    # upload or while waiting for an administration worker.
+                    session = require_session(request)
+                    if not token or not secrets.compare_digest(
+                        token.encode("utf-8"), str(session.csrf_token).encode("utf-8")
+                    ):
+                        raise HTTPException(403, "invalid CSRF token")
+                    request.state.admin_session = session
+                    request.state.admin_form = form
+                    return function(*args, **kwargs)
+
                 # Keep upload handles alive if the caller disconnects mid-write.
-                task = asyncio.create_task(run_admin(function, *args, **kwargs))
+                task = asyncio.create_task(run_admin(authorized_action))
                 try:
                     return await asyncio.shield(task)
                 except asyncio.CancelledError:

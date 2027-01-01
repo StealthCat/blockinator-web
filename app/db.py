@@ -3,12 +3,38 @@ from __future__ import annotations
 import ipaddress
 import os
 import sqlite3
+import stat
 import threading
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
 from .mysql_backend import MySQLBackend
+
+
+def _prepare_sqlite_files(path: Path) -> None:
+    # Never change permissions on a caller's existing shared parent directory.
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if os.name != "posix":
+        return
+    # Pre-create before SQLite opens the file so even a permissive umask
+    # cannot expose a new DB. SQLite derives sidecar modes from the database.
+    for suffix in ("", "-wal", "-shm", "-journal"):
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+        if not suffix:
+            flags |= os.O_CREAT
+        try:
+            fd = os.open(str(path) + suffix, flags, 0o600)
+        except FileNotFoundError:
+            if not suffix:
+                raise
+            continue
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise ValueError("SQLite database and sidecars must be regular files")
+            os.fchmod(fd, 0o600)
+        finally:
+            os.close(fd)
 
 
 class Database:
@@ -27,11 +53,10 @@ class Database:
         else:
             if path is not None:
                 db_path = Path(path)
-                db_path.parent.mkdir(parents=True, exist_ok=True)
             else:
                 data_dir = Path(os.getenv("DATA_DIR", "/data"))
-                data_dir.mkdir(parents=True, exist_ok=True)
                 db_path = data_dir / "policy.db"
+            _prepare_sqlite_files(db_path)
             self.path = str(db_path)
             self._enable_wal()
 
@@ -185,6 +210,7 @@ class Database:
                 CREATE TABLE IF NOT EXISTS client_identities (
                     client_ip TEXT PRIMARY KEY,
                     client_name TEXT NOT NULL,
+                    verified_until INTEGER,
                     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
                 CREATE INDEX IF NOT EXISTS idx_client_identities_name
@@ -326,6 +352,9 @@ class Database:
             )
 
             # Lightweight forward migration for databases created by older Blockinator releases.
+            if "verified_until" not in {r["name"] for r in con.execute("PRAGMA table_info(client_identities)")}:
+                con.execute("ALTER TABLE client_identities ADD COLUMN verified_until INTEGER")
+
             blocklist_columns = {
                 row["name"] for row in con.execute("PRAGMA table_info(blocklists)")
             }

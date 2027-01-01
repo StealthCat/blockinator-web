@@ -276,13 +276,13 @@ def test_ptr_history_cursor_is_durable_and_name_backfills_are_bounded(tmp_path):
     class Resolver:
         nameservers = []
         def lookup(self, address):
-            return ReverseDnsResult('resolved', hostname='pc.home.arpa')
+            return ReverseDnsResult('resolved', hostname='pc.home.arpa', expires_at=4102444800)
     manager = PtrResolutionManager(db, Resolver())
     with db.connect() as con:
         con.executemany("INSERT INTO query_log(client_ip,qname,blocked) VALUES('192.0.2.1','example.org',0)", [()] * 1100)
     manager._run_backfill_if_due()
     assert db.get_setting('ptr_log_cursor') == '512'
-    manager._persist_result('192.0.2.1', ReverseDnsResult('resolved', hostname='pc.home.arpa'))
+    manager._persist_result('192.0.2.1', ReverseDnsResult('resolved', hostname='pc.home.arpa', expires_at=4102444800))
     with db.connect() as con:
         assert con.execute('SELECT COUNT(*) AS c FROM query_log WHERE client_name IS NOT NULL').fetchone()['c'] == 128
     assert db.get_setting('ptr_backfill:192.0.2.1')

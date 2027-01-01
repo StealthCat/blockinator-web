@@ -140,7 +140,9 @@ def test_http_and_acme_native_json_rendering(tmp_path):
     https_server = acme["apps"]["http"]["servers"]["blockinator_https"]
     assert https_server["listen"] == [":443"]
     assert https_server["automatic_https"]["disable_redirects"] is True
-    issuer = acme["apps"]["tls"]["automation"]["policies"][0]["issuers"][0]
+    policy = acme["apps"]["tls"]["automation"]["policies"][0]
+    assert policy["key_type"] == "p384"
+    issuer = policy["issuers"][0]
     assert issuer["module"] == "acme"
     assert issuer["ca"] == "https://ca.example.com/acme/directory"
     assert issuer["trusted_roots_pem_files"] == ["/blockinator-tls/acme-ca-root.pem"]

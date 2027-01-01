@@ -7,12 +7,19 @@ import os
 import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass
 from typing import Callable
 
 from .db import Database
 from .rdns import ReverseDnsResolver, ReverseDnsResult
 
 log = logging.getLogger("blockinator.ptr")
+
+
+@dataclass(frozen=True, slots=True)
+class VerifiedIdentity:
+    hostname: str
+    expires_at: int
 
 
 def _normalize_ptr_hostname(value: str | None) -> str | None:
@@ -44,7 +51,7 @@ class PtrResolutionManager:
         self,
         db: Database,
         rdns: ReverseDnsResolver,
-        identity_callback: Callable[[dict[str, str | None]], None] | None = None,
+        identity_callback: Callable[[dict[str, VerifiedIdentity | None]], None] | None = None,
         *,
         workers: int | None = None,
         resolved_refresh_seconds: int | None = None,
@@ -117,6 +124,13 @@ class PtrResolutionManager:
     def start(self) -> None:
         if self._thread is not None and self._thread.is_alive():
             return
+        # Names learned before forward confirmation must be checked again,
+        # even if the old refresh interval has not elapsed.
+        with self.db.connect() as con:
+            con.execute("""UPDATE client_ptr_status SET status='pending',client_name=NULL,next_attempt_at=0
+                WHERE status='resolved' AND client_ip IN (
+                    SELECT client_ip FROM client_identities WHERE verified_until IS NULL
+                )""")
         self._stop_event.clear()
         self._thread = threading.Thread(
             target=self._run,
@@ -302,7 +316,7 @@ class PtrResolutionManager:
         with self.db.connect() as con:
             identities = con.execute(
                 """
-                SELECT i.client_ip,i.client_name
+                SELECT i.client_ip
                 FROM client_identities AS i
                 WHERE NOT EXISTS(
                     SELECT 1
@@ -315,29 +329,14 @@ class PtrResolutionManager:
             ).fetchall()
 
         if identities:
-            seed_rows = [
-                (
-                    str(row["client_ip"]),
-                    "resolved",
-                    str(row["client_name"]),
-                    epoch_now,
-                    epoch_now,
-                    epoch_now,
-                    epoch_now + self.resolved_refresh_seconds,
-                    0,
-                )
-                for row in identities
-            ]
+            seed_rows = [(str(row["client_ip"]), epoch_now, epoch_now) for row in identities]
 
             def seed(con) -> None:
                 con.executemany(
                     """
-                    INSERT INTO client_ptr_status(
-                        client_ip,status,client_name,first_seen_at,last_seen_at,
-                        last_success_at,next_attempt_at,attempt_count
-                    ) VALUES(?,?,?,?,?,?,?,?)
-                    ON CONFLICT(client_ip) DO UPDATE SET
-                        last_seen_at=excluded.last_seen_at
+                    INSERT OR IGNORE INTO client_ptr_status(
+                        client_ip,status,first_seen_at,last_seen_at,next_attempt_at,attempt_count
+                    ) VALUES(?,'pending',?,?,0,0)
                     """,
                     seed_rows,
                 )
@@ -442,17 +441,17 @@ class PtrResolutionManager:
         now = int(time.time())
         hostname = _normalize_ptr_hostname(result.hostname)
         status = result.status
-        if status == "resolved" and hostname is None:
+        if status == "resolved" and (hostname is None or not result.expires_at or result.expires_at <= now):
             status = "retry"
             result = ReverseDnsResult(
                 "retry",
-                error="PTR response contained an invalid hostname",
+                error="PTR identity invalid or expired before use",
             )
 
         with self.db.connect() as con:
             row = con.execute(
                 """
-                SELECT attempt_count,client_name
+                SELECT attempt_count
                 FROM client_ptr_status
                 WHERE client_ip=?
                 """,
@@ -462,11 +461,11 @@ class PtrResolutionManager:
             self.observe(address)
             return
 
-        previous_name = str(row["client_name"]) if row["client_name"] else None
-        updates: dict[str, str | None] = {}
+        updates: dict[str, VerifiedIdentity | None] = {}
 
         if status == "resolved":
-            next_attempt = now + self.resolved_refresh_seconds
+            assert hostname and result.expires_at
+            next_attempt = min(now + self.resolved_refresh_seconds, int(result.expires_at))
 
             def write_resolved(con) -> None:
                 con.execute(
@@ -481,20 +480,21 @@ class PtrResolutionManager:
                 )
                 con.execute(
                     """
-                    INSERT INTO client_identities(client_ip,client_name,updated_at)
-                    VALUES(?,?,CURRENT_TIMESTAMP)
+                    INSERT INTO client_identities(client_ip,client_name,verified_until,updated_at)
+                    VALUES(?,?,?,CURRENT_TIMESTAMP)
                     ON CONFLICT(client_ip) DO UPDATE SET
                         client_name=excluded.client_name,
+                        verified_until=excluded.verified_until,
                         updated_at=CURRENT_TIMESTAMP
                     """,
-                    (address, hostname),
+                    (address, hostname, next_attempt),
                 )
                 through_id = con.execute("SELECT COALESCE(MAX(id),0) AS id FROM query_log").fetchone()["id"]
                 self._backfill_name_chunk(con, address, hostname, 0, through_id)
 
             self._write_transaction(write_resolved)
-            if hostname != previous_name:
-                updates[address] = hostname
+            # An unchanged name still has a new verification deadline.
+            updates[address] = VerifiedIdentity(hostname, next_attempt)
 
         elif status == "no_ptr":
             next_attempt = now + self.no_ptr_refresh_seconds
@@ -533,14 +533,16 @@ class PtrResolutionManager:
                 con.execute(
                     """
                     UPDATE client_ptr_status
-                    SET status='retry',last_attempt_at=?,next_attempt_at=?,
+                    SET status='retry',client_name=NULL,last_attempt_at=?,next_attempt_at=?,
                         attempt_count=?,last_error=?
                     WHERE client_ip=?
                     """,
                     (now, next_attempt, attempt_count, error, address),
                 )
+                con.execute("DELETE FROM client_identities WHERE client_ip=?", (address,))
 
             self._write_transaction(write_retry)
+            updates[address] = None
 
         if updates and self.identity_callback is not None:
             self.identity_callback(updates)

@@ -62,7 +62,8 @@ def inspect_policy(engine, client_ip, qname, qtype, now=None):
     now = now or datetime.now(timezone.utc)
     snapshot = engine.snapshot
     ip = ipaddress.ip_address(client_ip)
-    hostname = snapshot.client_identities.get(str(ip))
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    hostname = snapshot.verified_name(str(ip))
     scopes = {}
     for mapping in (snapshot.client_scopes, snapshot.exact_hostname_scopes, snapshot.wildcard_hostname_scopes):
         for entries in mapping.values():
@@ -88,9 +89,14 @@ def inspect_policy(engine, client_ip, qname, qtype, now=None):
                              "schedule_start": scope.schedule.start.isoformat(timespec="minutes"),
                              "schedule_end": scope.schedule.end.isoformat(timespec="minutes"),
                              "scheduled": scope.schedule.enabled, "schedule_summary": compiled_schedule_summary(scope.schedule)})
-    selected = engine._matching_scopes(snapshot, ip, now)
+    selected = engine._matching_scopes(snapshot, ip, now, hostname)
     candidate_mask = engine._candidate_list_mask(snapshot, selected)
     suffixes = engine.suffixes(qname)
+    if not hostname and not selected[0]:
+        matches = 0
+        for suffix in suffixes:
+            matches |= snapshot.domain_masks.get(suffix, 0)
+        candidate_mask |= engine._unverified_host_mask(snapshot, now, matches & engine._active_list_mask(snapshot, now))
     lists = []
     for index, item in enumerate(snapshot.list_order):
         bit = 1 << index

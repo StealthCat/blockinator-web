@@ -76,7 +76,7 @@ def test_observed_client_resolves_and_backfills_query_log():
         )
 
     resolver = FakeResolver(
-        [ReverseDnsResult("resolved", hostname="Desktop.Home.Arpa.")]
+        [ReverseDnsResult("resolved", hostname="Desktop.Home.Arpa.", expires_at=4102444800)]
     )
     callback_updates = []
     manager = PtrResolutionManager(
@@ -127,9 +127,7 @@ def test_observed_client_resolves_and_backfills_query_log():
 
     assert identity["client_name"] == "desktop.home.arpa"
     assert log_row["client_name"] == "desktop.home.arpa"
-    assert callback_updates[-1] == {
-        "192.168.1.77": "desktop.home.arpa"
-    }
+    assert callback_updates[-1]["192.168.1.77"].hostname == "desktop.home.arpa"
     manager.close()
     td.cleanup()
 
@@ -139,7 +137,7 @@ def test_transient_ptr_failure_retries_until_resolved():
     resolver = FakeResolver(
         [
             ReverseDnsResult("retry", error="temporary timeout"),
-            ReverseDnsResult("resolved", hostname="client.home.arpa"),
+            ReverseDnsResult("resolved", hostname="client.home.arpa", expires_at=4102444800),
         ]
     )
     manager = PtrResolutionManager(
@@ -258,7 +256,7 @@ def test_observe_does_not_wait_for_slow_dns_lookup():
     class SlowResolver(FakeResolver):
         def lookup(self, address: str) -> ReverseDnsResult:
             time.sleep(0.2)
-            return ReverseDnsResult("resolved", hostname="slow.home.arpa")
+            return ReverseDnsResult("resolved", hostname="slow.home.arpa", expires_at=4102444800)
 
     manager = PtrResolutionManager(
         db,

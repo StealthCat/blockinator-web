@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from .schedules import extra_schedule_windows
+from .schedules import extra_schedule_windows, parse_schedule_time
 
 import ipaddress
 import json
 import logging
 import queue
-import re
 import threading
 import time as monotonic_time
 from dataclasses import dataclass, replace
@@ -15,7 +14,7 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .db import Database
-from .ptr_resolver import PtrResolutionManager
+from .ptr_resolver import PtrResolutionManager, VerifiedIdentity
 from .rollups import insert_query_logs, delete_query_logs
 from .rdns import ReverseDnsResolver
 
@@ -119,10 +118,8 @@ def _compile_schedule(
     windows_text: str | None = None,
 ) -> CompiledSchedule:
     try:
-        if not re.fullmatch(r"[0-2][0-9]:[0-5][0-9]", start_text) or not re.fullmatch(r"[0-2][0-9]:[0-5][0-9]", end_text):
-            raise ValueError("Schedules require HH:MM local times")
-        start = time.fromisoformat(start_text)
-        end = time.fromisoformat(end_text)
+        start = parse_schedule_time(start_text)
+        end = parse_schedule_time(end_text)
         tz = ZoneInfo(timezone_name)
         windows = tuple(_compile_schedule(True, frozenset(item['days']), item['start'], item['end'], timezone_name)
                         for item in extra_schedule_windows(windows_text))
@@ -236,7 +233,7 @@ class PolicySnapshot:
     network_scopes_v6: dict[int, dict[int, tuple[Scope, ...]]]
     network_prefixes_v4: tuple[int, ...]
     network_prefixes_v6: tuple[int, ...]
-    client_identities: dict[str, str]
+    client_identities: dict[str, VerifiedIdentity]
     global_blocking: bool
     response_mode: str
     unmatched_scope_action: str
@@ -248,6 +245,13 @@ class PolicySnapshot:
     client_scope_count: int = 0
     hostname_scope_count: int = 0
     network_scope_count: int = 0
+
+    def verified_name(self, address: str) -> str | None:
+        identity = self.client_identities.get(address)
+        # Do not use a simulated schedule time to evaluate DNS freshness.
+        if identity and identity.expires_at > monotonic_time.time():
+            return identity.hostname
+        return None
 
 
 @dataclass(slots=True)
@@ -507,7 +511,7 @@ class PolicyEngine:
         # Identity changes applied while a full reload is rebuilding. The
         # reload reads client_identities early; replaying this journal at swap
         # time keeps additions *and removals* made meanwhile.
-        self._identity_journal: dict[str, str | None] | None = None
+        self._identity_journal: dict[str, VerifiedIdentity | None] | None = None
         self._recovery_stop = threading.Event()
         self._owns_rdns = rdns is None
         self.rdns = rdns or ReverseDnsResolver()
@@ -575,7 +579,7 @@ class PolicyEngine:
 
     def _remember_client_identities(
         self,
-        identities: dict[str, str | None],
+        identities: dict[str, VerifiedIdentity | None],
     ) -> None:
         if not identities:
             return
@@ -826,9 +830,10 @@ class PolicyEngine:
                 }
 
             identities = {
-                str(row["client_ip"]): str(row["client_name"])
+                str(row["client_ip"]): VerifiedIdentity(str(row["client_name"]), int(row["verified_until"]))
                 for row in con.execute(
-                    "SELECT client_ip,client_name FROM client_identities"
+                    "SELECT client_ip,client_name,verified_until FROM client_identities WHERE verified_until>?",
+                    (int(monotonic_time.time()),),
                 )
             }
 
@@ -1313,6 +1318,7 @@ class PolicyEngine:
         snapshot: PolicySnapshot,
         ip: ipaddress._BaseAddress,
         now_utc: datetime,
+        client_name: str | None,
         whitelist_only: bool = False,
     ) -> tuple[Scope | None, Scope | None, Scope | None]:
         canonical_ip = str(ip)
@@ -1323,7 +1329,6 @@ class PolicyEngine:
         )
 
         hostname: Scope | None = None
-        client_name = snapshot.client_identities.get(canonical_ip)
         if client_name:
             hostname = self._first_scheduled_scope(
                 snapshot.exact_hostname_scopes.get(client_name),
@@ -1425,7 +1430,29 @@ class PolicyEngine:
         return blocklist, matched_domain
 
     def known_client_name(self, client_ip: str) -> str | None:
-        return self._snapshot.client_identities.get(str(client_ip))
+        return self._snapshot.verified_name(str(client_ip))
+
+    @staticmethod
+    def _unverified_host_mask(snapshot: PolicySnapshot, now: datetime, matches: int) -> int:
+        """Apply possible hostname restrictions without granting an exemption.
+
+        Check each target's own allow lists independently. An exemption on one
+        possible target cannot cancel a block on another.
+        """
+        if not matches & snapshot.block_mask:
+            return 0
+        mask = 0
+        for mapping in (snapshot.exact_hostname_scopes, snapshot.wildcard_hostname_scopes):
+            for scopes in mapping.values():
+                for scope in scopes:
+                    if scope.whitelisted or scope.state == "paused":
+                        continue
+                    selected = matches & (scope.blocklist_mask | snapshot.global_list_mask)
+                    if selected & snapshot.whitelist_mask or not selected & snapshot.block_mask:
+                        continue
+                    if scope.schedule_is_active(now):
+                        mask |= selected & snapshot.block_mask
+        return mask
 
     def should_ignore_record_type(self, qtype: Any) -> bool:
         normalized = str(qtype or "").strip().upper()
@@ -1463,7 +1490,8 @@ class PolicyEngine:
 
         # An active whitelist may be less specific, or newer than another
         # matching target. Search all matching candidates before normal policy.
-        whitelist_scopes = self._matching_scopes(snapshot, ip, now, whitelist_only=True)
+        client_name = snapshot.verified_name(str(ip))
+        whitelist_scopes = self._matching_scopes(snapshot, ip, now, client_name, whitelist_only=True)
         whitelist_scope = next((scope for scope in whitelist_scopes if scope is not None), None)
         if whitelist_scope is not None:
             return Decision(
@@ -1477,7 +1505,34 @@ class PolicyEngine:
             snapshot,
             ip,
             now,
+            client_name,
         )
+
+        scheduled_mask = self._active_list_mask(snapshot, now)
+        unverified = snapshot.hostname_scope_count and not client_name and not client_scope
+        candidate_mask = self._candidate_list_mask(
+            snapshot, (client_scope, hostname_scope, network_scope)
+        )
+        active_mask = candidate_mask & scheduled_mask
+        if active_mask or unverified:
+            suffix_masks = tuple(
+                (suffix, snapshot.domain_masks.get(suffix, 0))
+                for suffix in self.suffixes(qname)
+            )
+            combined_domain_mask = 0
+            for _suffix, mask in suffix_masks:
+                combined_domain_mask |= mask
+
+        # An exact endpoint outranks hostname rules. A network does not, even
+        # when paused or when its own domain allow list matches this question.
+        if unverified:
+            possible = self._unverified_host_mask(snapshot, now, combined_domain_mask & scheduled_mask)
+            match = self._matched_list(snapshot, suffix_masks, combined_domain_mask, possible, snapshot.block_mask)
+            if match:
+                blocklist, matched_domain = match
+                return Decision(True, "hostname_unverified", matched_list=blocklist.name,
+                                matched_domain=matched_domain, response_mode=snapshot.response_mode,
+                                matched_list_type="block")
 
         if client_scope is not None:
             if client_scope.state == "paused":
@@ -1509,12 +1564,6 @@ class PolicyEngine:
         else:
             effective_scope = None
 
-        scheduled_mask = self._active_list_mask(snapshot, now)
-        candidate_mask = self._candidate_list_mask(
-            snapshot, (client_scope, hostname_scope, network_scope)
-        )
-
-        active_mask = candidate_mask & scheduled_mask
         if not active_mask:
             if (
                 effective_scope is None
@@ -1531,15 +1580,6 @@ class PolicyEngine:
                 effective_scope,
                 response_mode=snapshot.response_mode,
             )
-
-        suffixes = self.suffixes(qname)
-        suffix_masks = tuple(
-            (suffix, snapshot.domain_masks.get(suffix, 0))
-            for suffix in suffixes
-        )
-        combined_domain_mask = 0
-        for _suffix, mask in suffix_masks:
-            combined_domain_mask |= mask
 
         whitelist_match = self._matched_list(
             snapshot,

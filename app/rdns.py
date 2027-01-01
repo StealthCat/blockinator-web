@@ -17,15 +17,11 @@ class ReverseDnsResult:
     status: str
     hostname: str | None = None
     error: str | None = None
+    expires_at: float | None = None
 
 
 class ReverseDnsResolver:
-    """Small, bounded PTR resolver for UI display.
-
-    DNS decisions never call this class. Reverse lookups are performed only while
-    rendering administrative pages and are cached to avoid repeatedly querying
-    DNS for the same client.
-    """
+    """Forward-confirmed DNS for background policy learning and UI display."""
 
     def __init__(self) -> None:
         self.lookup_timeout = max(0.1, float(os.getenv("RDNS_TIMEOUT_SECONDS", "0.5")))
@@ -67,8 +63,10 @@ class ReverseDnsResolver:
                 return False, None
             return True, hostname
 
-    def _cache_put(self, address: str, hostname: str | None) -> None:
+    def _cache_put(self, address: str, hostname: str | None, expires_at: float | None = None) -> None:
         ttl = self.positive_ttl if hostname else self.negative_ttl
+        if expires_at is not None:
+            ttl = min(ttl, expires_at - time.time())
         with self._lock:
             self._cache[address] = (time.monotonic() + ttl, hostname)
             # Keep a long-running admin process from growing this cache forever.
@@ -109,16 +107,27 @@ class ReverseDnsResolver:
 
         try:
             reverse_name = dns.reversename.from_address(canonical)
-            answer = self._resolver().resolve(
+            resolver = self._resolver()
+            answer = resolver.resolve(
                 reverse_name,
                 "PTR",
                 lifetime=self.lookup_timeout,
                 raise_on_no_answer=False,
             )
             if answer.rrset and len(answer):
-                hostname = str(answer[0]).rstrip(".") or None
-                if hostname:
-                    return ReverseDnsResult("resolved", hostname=hostname)
+                target = answer[0].target
+                hostname = target.to_text(omit_final_dot=True)
+                if not hostname or "\\" in hostname:
+                    return ReverseDnsResult("retry", error="Invalid PTR hostname")
+                ip = ipaddress.ip_address(canonical)
+                forward = resolver.resolve(
+                    target, "A" if ip.version == 4 else "AAAA",
+                    lifetime=self.lookup_timeout, search=False, raise_on_no_answer=False,
+                )
+                if forward.rrset and any(ipaddress.ip_address(r.address) == ip for r in forward):
+                    return ReverseDnsResult("resolved", hostname=hostname,
+                                            expires_at=min(answer.expiration, forward.expiration))
+                return ReverseDnsResult("retry", error="PTR failed forward confirmation")
             return ReverseDnsResult("no_ptr")
         except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
             return ReverseDnsResult("no_ptr")
@@ -147,7 +156,7 @@ class ReverseDnsResolver:
         with self._lock:
             if generation != self._cache_generation:
                 return None
-            self._cache_put(canonical, hostname)
+            self._cache_put(canonical, hostname, result.expires_at)
         return hostname
 
     def resolve_many(self, addresses) -> dict[str, str | None]:

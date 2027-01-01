@@ -414,6 +414,7 @@ class MySQLBackend:
             CREATE TABLE IF NOT EXISTS client_identities (
                 client_ip VARCHAR(45) NOT NULL PRIMARY KEY,
                 client_name VARCHAR(253) NOT NULL,
+                verified_until BIGINT NULL,
                 updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 KEY idx_client_identities_name (client_name)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
@@ -491,6 +492,7 @@ class MySQLBackend:
                 self._ensure_column(con, table, "schedule_windows", "TEXT NULL")
 
             self._ensure_column(con, "scopes", "whitelisted", "TINYINT(1) NOT NULL DEFAULT 0")
+            self._ensure_column(con, "client_identities", "verified_until", "BIGINT NULL")
 
             # Forward-compatible column checks for MySQL databases created by
             # earlier development versions of this backend.
