@@ -5,6 +5,9 @@ services:
     restart: unless-stopped
     user: "0:0"
     command: ["caddy", "run", "--config", "/etc/caddy/caddy.json"]
+    networks:
+      default:
+        aliases: [blockinator]
     ports:
       - "${POLICY_PORT:-8080}:80"
       - "${HTTPS_PORT:-8443}:443"
@@ -23,6 +26,9 @@ services:
 
   blockinator:
     build: .
+    # Only these two services share loopback. Other containers can still
+    # reach blockinator:8080 but cannot connect to Caddy's management port.
+    network_mode: "service:caddy"
     container_name: blockinator
     restart: unless-stopped
     depends_on:
@@ -65,7 +71,8 @@ services:
       RDNS_RESOLVED_REFRESH_SECONDS: "${RDNS_RESOLVED_REFRESH_SECONDS:-86400}"
       RDNS_NO_PTR_REFRESH_SECONDS: "${RDNS_NO_PTR_REFRESH_SECONDS:-21600}"
       RDNS_RECONCILE_SECONDS: "${RDNS_RECONCILE_SECONDS:-1}"
-      CADDY_ADMIN_URL: "http://caddy:2019"
+      CADDY_ADMIN_URL: "http://127.0.0.1:2019"
+      FORWARDED_ALLOW_IPS: "127.0.0.1"
       TLS_RECONCILE_SECONDS: "${TLS_RECONCILE_SECONDS:-30}"
       DATA_DIR: /data
     volumes:

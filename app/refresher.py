@@ -4,7 +4,7 @@ import hashlib
 import os
 import threading
 from datetime import datetime, timezone
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from typing import Callable, Protocol
 
@@ -103,7 +103,7 @@ class BlocklistRefresher:
         return self.db.due_url_list_ids()
 
     def refresh_due_once(self) -> list[RefreshResult]:
-        """Fetch due lists concurrently, then reload policy at most once."""
+        """Batch fast updates and activate completed lists during slow downloads."""
         if not self._run_lock.acquire(blocking=False):
             return []
         try:
@@ -124,18 +124,16 @@ class BlocklistRefresher:
                     )
 
             workers = min(self.max_workers, len(list_ids))
-            if workers <= 1:
-                results = [refresh_one(list_id) for list_id in list_ids]
-            else:
-                with ThreadPoolExecutor(
-                    max_workers=workers,
-                    thread_name_prefix="blockinator-list-refresh",
-                ) as executor:
-                    results = list(executor.map(refresh_one, list_ids))
-
-            if any(result.changed for result in results):
-                self._reload_policy_lists()
-            return results
+            with ThreadPoolExecutor(
+                max_workers=workers, thread_name_prefix="blockinator-list-refresh"
+            ) as executor:
+                futures = [executor.submit(refresh_one, list_id) for list_id in list_ids]
+                pending = set(futures)
+                while pending:
+                    done, pending = wait(pending, timeout=1.0)
+                    if any(future.result().changed for future in done):
+                        self._reload_policy_lists()
+                return [future.result() for future in futures]
         finally:
             self._run_lock.release()
 

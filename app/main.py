@@ -24,7 +24,7 @@ from .ui import icon, query_details_html
 from .auth import ApiKeyBusy, AuthManager, SESSION_COOKIE, SESSION_TTL_SECONDS
 from .blocklists import MAX_BYTES, fetch_url, normalize_domain, parse_blocklist
 from .safe_fetch import validate_source_url
-from .admin import blocking_action, admin_action, run_admin, BodyLimitMiddleware, login_limiter, console_read, MAX_FORM_FIELDS
+from .admin import blocking_action, admin_action, run_admin, BodyLimitMiddleware, FrameProtectionMiddleware, login_limiter, console_read, MAX_FORM_FIELDS
 from .db import Database
 from .policy import PolicyEngine, client_address, normalize_hostname_pattern
 from .rdns import ReverseDnsResolver
@@ -40,7 +40,7 @@ from .updates import UpdateChecker, UpdateStatus
 BASE_DIR = Path(__file__).resolve().parent
 log = logging.getLogger("blockinator")
 
-APP_VERSION = "1.20.34"
+APP_VERSION = "1.20.35"
 
 DNS_RECORD_TYPE_OPTIONS = (
     ("A", "IPv4 host addresses"),
@@ -143,6 +143,7 @@ rdns = ReverseDnsResolver()
 engine = PolicyEngine(db, rdns=rdns)
 app.add_middleware(PolicyResponseTimingMiddleware, engine=engine)
 app.add_middleware(BodyLimitMiddleware, upload_limit=MAX_BYTES)
+app.add_middleware(FrameProtectionMiddleware)
 refresher = BlocklistRefresher(db, engine)
 tls_manager = TlsManager(db)
 update_checker = UpdateChecker(db, APP_VERSION)

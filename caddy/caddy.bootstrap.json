@@ -1,6 +1,6 @@
 {
   "admin": {
-    "listen": "0.0.0.0:2019",
+    "listen": "127.0.0.1:2019",
     "config": {
       "persist": false
     }
@@ -19,7 +19,7 @@
                   "handler": "reverse_proxy",
                   "upstreams": [
                     {
-                      "dial": "blockinator:8080"
+                      "dial": "127.0.0.1:8080"
                     }
                   ]
                 }

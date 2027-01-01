@@ -221,10 +221,10 @@ Additional container/runtime settings:
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `DATA_DIR` | Application data and SQLite directory | `/data` |
-| `CADDY_ADMIN_URL` | Internal managed Caddy API; never expose publicly | `http://caddy:2019` |
+| `CADDY_ADMIN_URL` | Caddy management API on shared loopback | `http://127.0.0.1:2019` |
 | `WEB_BIND` | Uvicorn bind address in the Docker image | `0.0.0.0` |
 | `WEB_PORT` | Uvicorn port in the Docker image | `8080` |
-| `FORWARDED_ALLOW_IPS` | Trusted proxy peers in the Docker entrypoint | `*` for the private Compose network |
+| `FORWARDED_ALLOW_IPS` | Trusted proxy peers in the Docker entrypoint | `127.0.0.1` |
 
 Standalone Docker examples restrict forwarded-header trust to loopback. Behind your own proxy, set its trusted addresses explicitly. `WEB_PORT` changes also require matching health-check and proxy configuration; `POLICY_PORT` is only the Compose host HTTP mapping.
 
@@ -293,5 +293,6 @@ Run one application process. Policy snapshots, cache state, and background worke
 - Caddy generates P-384 keys for new ACME certificates. Existing certificates stay in place until renewal. Uploaded keys are unchanged.
 - Back up the remote database separately when using MySQL.
 - Protect PTR/reverse-DNS infrastructure if hostname-based policy is enabled.
-- Do not expose Caddy's internal admin API.
+- Keep port 2019 private. Only Caddy and Blockinator should share a network namespace. Attach resolvers to the Compose network as separate containers. They can reach `blockinator:8080` through the network alias.
+- When upgrading to 1.20.35, use the matching Caddy bootstrap and Compose files, then recreate both containers together. For source installs use `docker compose up -d --build --force-recreate`. Keep the original data volumes and environment.
 - Use MySQL TLS when the database connection crosses an untrusted network.

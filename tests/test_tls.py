@@ -115,12 +115,13 @@ def test_http_and_acme_native_json_rendering(tmp_path):
     _, manager = _manager(tmp_path)
 
     http_config = manager.render_caddy_json(TlsSettings(mode="http"))
+    assert http_config["admin"]["listen"] == "127.0.0.1:2019"
     assert http_config["admin"]["config"]["persist"] is False
     http_server = http_config["apps"]["http"]["servers"]["blockinator_http"]
     assert http_server["listen"] == [":80"]
     handler = http_server["routes"][0]["handle"][0]
     assert handler["handler"] == "reverse_proxy"
-    assert handler["upstreams"] == [{"dial": "blockinator:8080"}]
+    assert handler["upstreams"] == [{"dial": "127.0.0.1:8080"}]
     assert "tls" not in http_config["apps"]
 
     manager._write_atomic(
@@ -138,6 +139,7 @@ def test_http_and_acme_native_json_rendering(tmp_path):
         )
     )
     https_server = acme["apps"]["http"]["servers"]["blockinator_https"]
+    assert acme["admin"]["listen"] == "127.0.0.1:2019"
     assert https_server["listen"] == [":443"]
     assert https_server["automatic_https"]["disable_redirects"] is True
     policy = acme["apps"]["tls"]["automation"]["policies"][0]
@@ -295,7 +297,7 @@ def test_http_only_mode_never_redirects(tmp_path, monkeypatch):
 
     handler = config["apps"]["http"]["servers"]["blockinator_http"]["routes"][0]["handle"][0]
     assert handler["handler"] == "reverse_proxy"
-    assert handler["upstreams"] == [{"dial": "blockinator:8080"}]
+    assert handler["upstreams"] == [{"dial": "127.0.0.1:8080"}]
 
 
 def test_http_redirect_change_requires_https():

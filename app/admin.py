@@ -118,6 +118,25 @@ class LoginLimiter:
 login_limiter = LoginLimiter()
 
 
+class FrameProtectionMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def protected_send(message):
+            if message["type"] == "http.response.start":
+                message.setdefault("headers", []).extend([
+                    (b"content-security-policy", b"frame-ancestors 'none'"),
+                    (b"x-frame-options", b"DENY"),
+                ])
+            await send(message)
+
+        await self.app(scope, receive, protected_send)
+
+
 class BodyLimitMiddleware:
     def __init__(self, app, upload_limit):
         self.app = app

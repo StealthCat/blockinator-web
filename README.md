@@ -6,9 +6,11 @@
 
 Self-hosted DNS policy management with block lists, whitelists, schedules, and query history. Your DNS server sends query metadata; Blockinator returns an allow/block decision. Connect Technitium using the [companion plugin](https://github.com/StealthCat/blockinator-technitium).
 
-Current source version: **1.20.34** · [Latest release](https://github.com/StealthCat/blockinator-web/releases/latest) · [Changelog](CHANGELOG.md)
+Current source version: **1.20.35** · [Latest release](https://github.com/StealthCat/blockinator-web/releases/latest) · [Changelog](CHANGELOG.md)
 
-## Security update in 1.20.34
+## Security updates in 1.20.34 and 1.20.35
+
+Upgrade the application, Compose file and Caddy bootstrap configuration together. Recreate both services so they share a private loopback interface for Caddy management. Keep the existing data and environment files.
 
 Hostname targets now require matching reverse and forward DNS. Clients without a verified name can encounter additional blocks. Check [Reverse DNS](docs/USER_GUIDE.md#reverse-dns) before upgrading if you use hostname targets.
 

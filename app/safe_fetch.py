@@ -5,8 +5,56 @@ import http.client
 import ipaddress
 import os
 import socket
+import threading
+import time
 import urllib.request
+from contextlib import contextmanager
+from contextvars import ContextVar
 from urllib.parse import urlsplit
+
+
+class _DownloadDeadline:
+    """Interrupt blocked reads, including headers, redirects and TLS sockets."""
+
+    def __init__(self, seconds):
+        self.end = time.monotonic() + seconds
+        self.lock = threading.Lock()
+        self.socket = None
+        self.timer = threading.Timer(seconds, self._interrupt)
+        self.timer.daemon = True
+
+    def remaining(self):
+        left = self.end - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("Source download exceeded its total time limit")
+        return left
+
+    def track(self, sock):
+        # TLS wrapping detaches the original socket. A duplicate lets the
+        # timer shut down the transport even while urllib owns the response.
+        with self.lock:
+            self.remaining()
+            if self.socket is not None:
+                self.socket.close()
+            self.socket = sock.dup()
+
+    def _interrupt(self):
+        with self.lock:
+            if self.socket is not None:
+                try:
+                    self.socket.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+    def close(self):
+        self.timer.cancel()
+        with self.lock:
+            if self.socket is not None:
+                self.socket.close()
+                self.socket = None
+
+
+_deadline = ContextVar("source_download_deadline", default=None)
 
 
 def validate_source_url(url):
@@ -50,12 +98,17 @@ def _connect(address, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_address=Non
     for family, kind, protocol, _, sockaddr in candidates:
         sock = socket.socket(family, kind, protocol)
         try:
-            if timeout is not socket._GLOBAL_DEFAULT_TIMEOUT:
+            deadline = _deadline.get()
+            if deadline is not None:
+                sock.settimeout(deadline.remaining())
+            elif timeout is not socket._GLOBAL_DEFAULT_TIMEOUT:
                 sock.settimeout(timeout)
             if source_address:
                 sock.bind(source_address)
             # Use the validated numeric sockaddr; never resolve the host again.
             sock.connect(sockaddr)
+            if deadline is not None:
+                deadline.track(sock)
             return sock
         except OSError as exc:
             last_error = exc
@@ -91,10 +144,27 @@ class _RedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+@contextmanager
 def open_source(request, timeout=30):
     validate_source_url(request.full_url)
     # Explicitly ignore environment proxies: they bypass destination validation.
     opener = urllib.request.build_opener(
         urllib.request.ProxyHandler({}), _HTTPHandler(), _HTTPSHandler(), _RedirectHandler()
     )
-    return opener.open(request, timeout=timeout)
+    deadline = _DownloadDeadline(timeout)
+    token = _deadline.set(deadline)
+    try:
+        deadline.timer.start()
+        with opener.open(request, timeout=timeout) as response:
+            deadline.remaining()
+            yield response
+            # A forced shutdown may look like a clean EOF. Never import a
+            # partial list or replace existing rules after the deadline.
+            deadline.remaining()
+    except (OSError, http.client.HTTPException):
+        # Socket shutdown can also surface as an OS error or incomplete read.
+        deadline.remaining()
+        raise
+    finally:
+        _deadline.reset(token)
+        deadline.close()

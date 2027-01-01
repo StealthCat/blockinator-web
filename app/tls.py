@@ -224,7 +224,7 @@ def _config_hash(config: dict[str, Any]) -> str:
 def _reverse_proxy_handler() -> dict[str, Any]:
     return {
         "handler": "reverse_proxy",
-        "upstreams": [{"dial": "blockinator:8080"}],
+        "upstreams": [{"dial": "127.0.0.1:8080"}],
     }
 
 
@@ -249,7 +249,7 @@ class TlsManager:
         self.tls_dir.mkdir(parents=True, exist_ok=True)
         self.caddy_admin_url = (
             caddy_admin_url
-            or os.getenv("CADDY_ADMIN_URL", "http://caddy:2019")
+            or os.getenv("CADDY_ADMIN_URL", "http://127.0.0.1:2019")
         ).rstrip("/")
         configured = (
             float(os.getenv("TLS_RECONCILE_SECONDS", "30"))
@@ -495,7 +495,7 @@ class TlsManager:
         }
         config: dict[str, Any] = {
             "admin": {
-                "listen": "0.0.0.0:2019",
+                "listen": "127.0.0.1:2019",
                 "config": {"persist": False},
             },
             "apps": {
