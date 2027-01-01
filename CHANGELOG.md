@@ -2,6 +2,11 @@
 
 Versions 1.19.3–1.19.13 were assigned retrospectively to completed main-branch updates when version tracking was corrected in 1.19.13. These entries describe source changes, not separately published releases or Docker tags. The existing published v1.19.2 tag is unchanged and includes some subsequently numbered work.
 
+## 1.20.36 — Deployment documentation for v1.20.35
+
+1. Pair the published Docker image `1.20.35` with the `v1.20.35` configuration in installation and development examples.
+2. Recreate both Compose services during the upgrade so Caddy and Blockinator share loopback. This revision only changes documentation and source version metadata.
+
 ## 1.20.35 — Protect Caddy management, console pages and list refreshes
 
 1. Bind the Caddy admin API to shared loopback in Compose and trust forwarded headers only from loopback by default. Recreate both services using the matching Compose and bootstrap files.

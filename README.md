@@ -6,7 +6,7 @@
 
 Self-hosted DNS policy management with block lists, whitelists, schedules, and query history. Your DNS server sends query metadata; Blockinator returns an allow/block decision. Connect Technitium using the [companion plugin](https://github.com/StealthCat/blockinator-technitium).
 
-Current source version: **1.20.35** · [Latest release](https://github.com/StealthCat/blockinator-web/releases/latest) · [Changelog](CHANGELOG.md)
+Current source version: **1.20.36** · [Latest release v1.20.35](https://github.com/StealthCat/blockinator-web/releases/tag/v1.20.35) · [Changelog](CHANGELOG.md)
 
 ## Security updates in 1.20.34 and 1.20.35
 
@@ -14,7 +14,7 @@ Upgrade the application, Compose file and Caddy bootstrap configuration together
 
 Hostname targets now require matching reverse and forward DNS. Clients without a verified name can encounter additional blocks. Check [Reverse DNS](docs/USER_GUIDE.md#reverse-dns) before upgrading if you use hostname targets.
 
-## What's new in v1.20.31
+## Checking for updates
 
 The card at the bottom of the sidebar shows service status, the installed version and the result of the last update check. On mobile, open **Menu** to see it.
 
@@ -104,7 +104,7 @@ Back up your data before updating. MySQL upgrades widen the query-name column au
 
 Blockinator checks for releases daily by default. It never downloads or installs updates automatically. Review the [release notes](https://github.com/StealthCat/blockinator-web/releases/latest) before upgrading.
 
-For [Docker Hub deployments](docs/INSTALLATION.md#updating-an-existing-docker-hub-deployment), pair `stealthcat128/blockinator:1.20.31` with the Compose and Caddy files from [`v1.20.31`](https://github.com/StealthCat/blockinator-web/tree/v1.20.31). The image supports Linux AMD64 and ARM64.
+For [Docker Hub deployments](docs/INSTALLATION.md#updating-an-existing-docker-hub-deployment), pair `stealthcat128/blockinator:1.20.35` with the Compose and Caddy files from [`v1.20.35`](https://github.com/StealthCat/blockinator-web/tree/v1.20.35). The image supports Linux AMD64 and ARM64.
 
 For **source installations**, run the following commands from your `main` checkout. [Back up your data](docs/OPERATIONS.md#data-and-backups) after stopping the stack and before pulling changes.
 
@@ -112,7 +112,7 @@ For **source installations**, run the following commands from your `main` checko
 docker compose stop
 # Back up .env and ./data now; back up remote MySQL separately if used.
 git pull --ff-only
-docker compose up -d --build
+docker compose up -d --build --force-recreate
 ```
 
 **Updating from 1.20.16 or earlier:** API keys created before 1.20.17 stop authenticating. After updating, open **Access & Security**, rotate each key marked *Rotation required* (or create a new one), and update the API key in your DNS server plugin.
