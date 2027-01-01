@@ -40,7 +40,7 @@ from .updates import UpdateChecker, UpdateStatus
 BASE_DIR = Path(__file__).resolve().parent
 log = logging.getLogger("blockinator")
 
-APP_VERSION = "1.20.36"
+APP_VERSION = "1.20.37"
 
 DNS_RECORD_TYPE_OPTIONS = (
     ("A", "IPv4 host addresses"),
@@ -923,11 +923,9 @@ def login_page(request: Request):
 @blocking_action
 def login(request: Request, username: str = Form(...), password: str = Form(...)):
     login_limiter.check(request.client.host if request.client else "unknown")
-    result = auth.authenticate(username[:255], password[:4096])
-    if not result:
+    s = auth.login_session(username[:255], password[:4096])
+    if not s:
         return redirect("/login", error="Invalid username or password")
-    user_id, canonical = result
-    s = auth.create_session(user_id, canonical)
     response = RedirectResponse("/", status_code=303)
     set_session_cookie(response, request, s)
     return response
@@ -3265,7 +3263,9 @@ def update_credentials(request: Request):
         canonical = auth.update_admin_credentials(s.user_id, current, username, new or None)
     except ValueError as e:
         return redirect("/security", error=str(e))
-    ns = auth.create_session(s.user_id, canonical)
+    ns = auth.login_session(canonical, new or current)
+    if not ns:
+        return redirect("/login")
     response = redirect("/security", notice="Administrator credentials updated")
     set_session_cookie(response, request, ns)
     return response

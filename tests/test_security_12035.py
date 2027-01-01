@@ -28,7 +28,9 @@ def test_proxy_and_management_use_private_loopback():
     bootstrap = json.loads((root / "caddy/caddy.bootstrap.json").read_text())
     assert bootstrap["admin"]["listen"] == "127.0.0.1:2019"
     route = bootstrap["apps"]["http"]["servers"]["bootstrap"]["routes"][0]
-    assert route["handle"][0]["upstreams"] == [{"dial": "127.0.0.1:8080"}]
+    assert route["handle"][0]["handler"] == "static_response"
+    assert route["handle"][0]["status_code"] == 503
+    assert "reverse_proxy" not in json.dumps(bootstrap)
     compose = (root / "docker-compose.yml").read_text(encoding="utf-8")
     assert 'network_mode: "service:caddy"' in compose
     assert 'FORWARDED_ALLOW_IPS: "127.0.0.1"' in compose

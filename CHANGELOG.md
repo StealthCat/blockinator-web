@@ -2,6 +2,12 @@
 
 Versions 1.19.3–1.19.13 were assigned retrospectively to completed main-branch updates when version tracking was corrected in 1.19.13. These entries describe source changes, not separately published releases or Docker tags. The existing published v1.19.2 tag is unchanged and includes some subsequently numbered work.
 
+## 1.20.37 — Session and API key revocation, list integrity and startup protection
+
+1. Serialize login and session creation with credential changes. Commit password updates and session revocation together. Prevent overlapping API key reloads from restoring revoked keys.
+2. Reject incomplete downloads when their byte count differs from Content-Length, preserving the previous list.
+3. Return HTTP 503 from the Caddy bootstrap until Blockinator applies the saved HTTP and TLS configuration.
+
 ## 1.20.36 — Deployment documentation for v1.20.35
 
 1. Pair the published Docker image `1.20.35` with the `v1.20.35` configuration in installation and development examples.

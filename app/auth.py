@@ -98,6 +98,8 @@ class AdminSession:
 class AuthManager:
     def __init__(self, db: Database, bootstrap: bool = True) -> None:
         self.db = db
+        self._admin_lock = threading.Lock()
+        self._reload_lock = threading.Lock()
         self._api_lock = threading.RLock()
         self._api_slots = threading.BoundedSemaphore(2)
         self._api_budgets: dict[str, tuple[float, float]] = {}
@@ -214,6 +216,13 @@ class AuthManager:
                 )
 
     # ---- administrator authentication ----
+    def login_session(self, username: str, password: str) -> AdminSession | None:
+        # The single application process shares this lock with credential
+        # changes, including their deletion of every previous session.
+        with self._admin_lock:
+            user = self.authenticate(username, password)
+            return self.create_session(*user) if user else None
+
     def authenticate(self, username: str, password: str) -> tuple[int, str] | None:
         with self.db.connect() as con:
             row = con.execute(
@@ -284,6 +293,10 @@ class AuthManager:
         new_username: str,
         new_password: str | None,
     ) -> str:
+        with self._admin_lock:
+            return self._update_credentials(user_id, current_password, new_username, new_password)
+
+    def _update_credentials(self, user_id, current_password, new_username, new_password):
         new_username = new_username.strip()
         if not new_username:
             raise ValueError("username cannot be empty")
@@ -296,19 +309,27 @@ class AuthManager:
             password_hash = row["password_hash"]
             if new_password:
                 password_hash = hash_password(new_password)
+            con.execute("BEGIN IMMEDIATE")
             try:
                 con.execute(
                     "UPDATE admin_users SET username=?,password_hash=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
                     (new_username, password_hash, user_id),
                 )
+                con.execute("DELETE FROM admin_sessions WHERE user_id=?", (user_id,))
+                con.execute("COMMIT")
             except Exception as e:
+                con.execute("ROLLBACK")
                 raise ValueError(f"could not update administrator: {e}") from e
-            # Credential changes invalidate every browser session.
-            con.execute("DELETE FROM admin_sessions WHERE user_id=?", (user_id,))
         return new_username
 
     # ---- API keys ----
     def reload_api_keys(self) -> None:
+        # Serialize the entire read/publish sequence without holding the
+        # hot authentication lock during a database round trip.
+        with self._reload_lock:
+            self._reload_api_keys()
+
+    def _reload_api_keys(self) -> None:
         with self.db.connect() as con:
             rows = con.execute(
                 "SELECT id,name,key_hash,key_prefix FROM api_keys WHERE enabled=1"

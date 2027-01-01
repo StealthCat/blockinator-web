@@ -128,6 +128,12 @@ def parse_blocklist(
     return parse_blocklist_lines(io.StringIO(text), list_format, list_type)
 
 
+def _check_download_length(resp, received: int) -> None:
+    length = resp.headers.get("Content-Length")
+    if length is not None and int(length) != received:
+        raise ValueError("Incomplete block list download (Content-Length mismatch)")
+
+
 def _iter_response_lines(resp, hasher) -> Iterable[str]:
     decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
     buffered = ""
@@ -152,6 +158,7 @@ def _iter_response_lines(resp, hasher) -> Iterable[str]:
             yield buffered[:newline]
             buffered = buffered[newline + 1:]
 
+    _check_download_length(resp, total)
     buffered += decoder.decode(b"", final=True)
     if buffered:
         yield buffered
@@ -222,6 +229,7 @@ def fetch_url_conditional(
                     f"block list exceeds MAX_BLOCKLIST_BYTES ({MAX_BYTES})"
                 )
             data = resp.read(MAX_BYTES + 1)
+            _check_download_length(resp, len(data))
             if len(data) > MAX_BYTES:
                 raise ValueError(
                     f"block list exceeds MAX_BLOCKLIST_BYTES ({MAX_BYTES})"
