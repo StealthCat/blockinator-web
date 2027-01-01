@@ -21,6 +21,11 @@ from .rdns import ReverseDnsResolver
 log = logging.getLogger("blockinator.policy")
 
 
+def client_address(value: str):
+    ip = ipaddress.ip_address(value)
+    return getattr(ip, "ipv4_mapped", None) or ip
+
+
 def normalize_hostname(value: str | None) -> str | None:
     raw = str(value or "").strip().rstrip(".").lower()
     if not raw or any(ch.isspace() for ch in raw):
@@ -724,7 +729,7 @@ class PolicyEngine:
                 networks: tuple[ipaddress._BaseNetwork, ...] = ()
                 try:
                     if row["kind"] == "client":
-                        ip = ipaddress.ip_address(target)
+                        ip = client_address(target)
                         target = str(ip)
                         networks = (
                             ipaddress.ip_network(
@@ -1132,7 +1137,7 @@ class PolicyEngine:
                     networks: tuple[ipaddress._BaseNetwork, ...] = ()
                     try:
                         if row["kind"] == "client":
-                            ip = ipaddress.ip_address(target)
+                            ip = client_address(target)
                             target = str(ip)
                             networks = (
                                 ipaddress.ip_network(
@@ -1468,15 +1473,13 @@ class PolicyEngine:
     ) -> Decision:
         snapshot = snapshot or self._snapshot
         try:
-            ip = ipaddress.ip_address(client_ip)
+            ip = client_address(client_ip)
         except ValueError:
             return Decision(
                 False,
                 "invalid_client_ip",
                 response_mode=snapshot.response_mode,
             )
-        ip = getattr(ip, "ipv4_mapped", None) or ip
-
         now = now_utc or datetime.now(timezone.utc)
         if now.tzinfo is None:
             now = now.replace(tzinfo=timezone.utc)

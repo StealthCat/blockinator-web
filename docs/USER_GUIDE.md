@@ -209,7 +209,7 @@ The **System Settings → Default timezone** controls Query Log display and is t
 
 PTR lookup is kept completely off the DNS decision request path.
 
-Every non-ignored policy request performs only a fast, in-memory observation of the client IP. A dedicated durable PTR resolver runs in parallel with policy evaluation and persists one state for every observed client:
+Each non-ignored policy request records the client IP in memory. A background resolver tracks up to 16,384 clients. It retires the least recently seen entries over this limit and clients idle for seven days. Query Log history follows its separate retention settings. Tracked clients have one of four states:
 
 - **pending** — discovered but not yet resolved;
 - **resolved** — a valid PTR hostname is known;

@@ -2,6 +2,12 @@
 
 Versions 1.19.3–1.19.13 were assigned retrospectively to completed main-branch updates when version tracking was corrected in 1.19.13. These entries describe source changes, not separately published releases or Docker tags. The existing published v1.19.2 tag is unchanged and includes some subsequently numbered work.
 
+## 1.20.34 — Endpoint matching and resolver resource limits
+
+1. Match IPv4-mapped endpoint targets consistently on save, policy reload and preview, including existing stored targets.
+2. Limit PTR tracking to 16,384 clients and retire clients after seven idle days without removing query history.
+3. Reject unknown API key hints before expensive verification, isolate budgets by hint and cache verified bootstrap, created and rotated keys.
+
 ## 1.20.33 — Hostname policy and authentication security
 
 1. Require forward confirmation of PTR names, limit identity lifetime to both DNS answers and the refresh interval, and revoke names on lookup failures. Recheck previously learned identities after upgrade.

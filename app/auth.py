@@ -53,7 +53,7 @@ API_KEY_SALT_SETTING = "api_key_kdf_salt"
 API_KEY_HASH_PREFIX = f"scrypt${API_KEY_SCRYPT_N}${API_KEY_SCRYPT_R}${API_KEY_SCRYPT_P}$"
 _API_KEY_CACHE_LIMIT = 256
 _API_KEY_BURST = 16
-_API_KEY_RATE = 4  # new derivations per second per process
+_API_KEY_RATE = 4  # new derivations per second per enabled key hint
 _DUMMY_PASSWORD_HASH = hash_password(_b64_token())
 
 
@@ -100,8 +100,8 @@ class AuthManager:
         self.db = db
         self._api_lock = threading.RLock()
         self._api_slots = threading.BoundedSemaphore(2)
-        self._api_budget = float(_API_KEY_BURST)
-        self._api_refill = time.monotonic()
+        self._api_budgets: dict[str, tuple[float, float]] = {}
+        self._api_inflight: set[str] = set()
         self._api_keys: dict[str, dict[str, Any]] = {}
         self._verified_api_keys: dict[str, str] = {}
         self._rejected_api_keys: dict[str, None] = {}
@@ -113,6 +113,10 @@ class AuthManager:
         if bootstrap:
             self.bootstrap_from_environment()
         self.reload_api_keys()
+        if bootstrap:
+            raw = os.getenv("POLICY_API_KEY", "")
+            if raw and key_prefix(raw) in self._api_budgets:
+                self._cache_enabled_key(raw, self._api_key_digest(raw))
         self.cleanup_sessions()
 
     def _load_api_key_salt(self) -> bytes:
@@ -316,8 +320,18 @@ class AuthManager:
         }
         with self._api_lock:
             self._api_keys = current
+            now = time.monotonic()
+            self._api_budgets = {
+                info["prefix"]: self._api_budgets.get(info["prefix"], (_API_KEY_BURST, now))
+                for info in current.values()
+            }
             # A rejected key may since have been created; re-derive on next use.
             self._rejected_api_keys.clear()
+
+    def _cache_enabled_key(self, raw: str, digest: str) -> None:
+        with self._api_lock:
+            if digest in self._api_keys:
+                self._remember_api_key(self._verified_api_keys, raw, digest)
 
     def _remember_api_key(self, cache: dict, raw: str, value) -> None:
         with self._api_lock:
@@ -333,19 +347,26 @@ class AuthManager:
             if hashed is None and raw in self._rejected_api_keys:
                 return None
             if hashed is None:
-                # Bound both sustained CPU and simultaneous scrypt memory use.
-                # Cached resolvers never wait for a slot or spend this budget.
+                # The existing display hint is only an admission filter. Only
+                # the full salted scrypt digest can authenticate a request.
+                hint = key_prefix(raw)
+                if hint not in self._api_budgets:
+                    return None
+                budget, refill = self._api_budgets[hint]
                 now = time.monotonic()
-                self._api_budget = min(_API_KEY_BURST, self._api_budget + (now - self._api_refill) * _API_KEY_RATE)
-                self._api_refill = now
-                if self._api_budget < 1 or not self._api_slots.acquire(blocking=False):
+                budget = min(_API_KEY_BURST, budget + (now - refill) * _API_KEY_RATE)
+                # One hint cannot occupy both slots or spend another key's budget.
+                if budget < 1 or hint in self._api_inflight or not self._api_slots.acquire(blocking=False):
                     raise ApiKeyBusy
-                self._api_budget -= 1
+                self._api_inflight.add(hint)
+                self._api_budgets[hint] = (budget - 1, now)
         if hashed is None:
             try:
                 hashed = self._api_key_digest(raw)
             finally:
-                self._api_slots.release()
+                with self._api_lock:
+                    self._api_inflight.discard(hint)
+                    self._api_slots.release()
         with self._api_lock:
             info = self._api_keys.get(hashed)
         if info is None:
@@ -376,30 +397,34 @@ class AuthManager:
         raw = (raw_key or "").strip() or self.generate_api_key()
         if len(raw) < 24:
             raise ValueError("API key must be at least 24 characters")
+        digest = self._api_key_digest(raw)
         try:
             with self.db.connect() as con:
                 cur = con.execute(
                     "INSERT INTO api_keys(name,key_hash,key_prefix) VALUES(?,?,?)",
-                    (name, self._api_key_digest(raw), key_prefix(raw)),
+                    (name, digest, key_prefix(raw)),
                 )
                 key_id = int(cur.lastrowid)
         except Exception as e:
             raise ValueError(f"could not create API key: {e}") from e
         self.reload_api_keys()
+        self._cache_enabled_key(raw, digest)
         return key_id, raw
 
     def rotate_api_key(self, key_id: int, raw_key: str | None = None) -> str:
         raw = (raw_key or "").strip() or self.generate_api_key()
         if len(raw) < 24:
             raise ValueError("API key must be at least 24 characters")
+        digest = self._api_key_digest(raw)
         with self.db.connect() as con:
             cur = con.execute(
                 "UPDATE api_keys SET key_hash=?,key_prefix=?,updated_at=CURRENT_TIMESTAMP,last_used_at=NULL WHERE id=?",
-                (self._api_key_digest(raw), key_prefix(raw), key_id),
+                (digest, key_prefix(raw), key_id),
             )
             if cur.rowcount != 1:
                 raise ValueError("API key not found")
         self.reload_api_keys()
+        self._cache_enabled_key(raw, digest)
         return raw
 
     def _lock_enabled_api_keys(self, con) -> int:

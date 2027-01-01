@@ -32,7 +32,7 @@ If Technitium and Blockinator share a Docker network and you intentionally want 
 
 ## Decision API
 
-Both endpoints share a limit on previously unseen keys. Each process allows a burst of 16 checks, refills four per second and runs up to two at once. If the limit is reached, retry after the interval in the HTTP 429 `Retry-After` header. Cached credentials bypass this limit. Invalid keys return HTTP 401.
+Both endpoints reject unknown API key hints before running expensive verification. Each enabled hint has a budget of 16 checks that refills at four per second. Up to two checks can run at once, one per hint. If the limit is reached, retry after the interval in the HTTP 429 `Retry-After` header. Cached credentials bypass this limit. Invalid keys return HTTP 401.
 
 The `hostname_unverified` reason indicates that an active hostname rule could block the domain and the client has no confirmed name. See [Reverse DNS](USER_GUIDE.md#reverse-dns).
 

@@ -26,7 +26,7 @@ from .blocklists import MAX_BYTES, fetch_url, normalize_domain, parse_blocklist
 from .safe_fetch import validate_source_url
 from .admin import blocking_action, admin_action, run_admin, BodyLimitMiddleware, login_limiter, console_read, MAX_FORM_FIELDS
 from .db import Database
-from .policy import PolicyEngine, normalize_hostname_pattern
+from .policy import PolicyEngine, client_address, normalize_hostname_pattern
 from .rdns import ReverseDnsResolver
 from .refresher import BlocklistRefresher
 from .statistics import StatisticsCache
@@ -40,7 +40,7 @@ from .updates import UpdateChecker, UpdateStatus
 BASE_DIR = Path(__file__).resolve().parent
 log = logging.getLogger("blockinator")
 
-APP_VERSION = "1.20.33"
+APP_VERSION = "1.20.34"
 
 DNS_RECORD_TYPE_OPTIONS = (
     ("A", "IPv4 host addresses"),
@@ -204,10 +204,7 @@ class ClientInfo(BaseModel):
     @field_validator("ip")
     @classmethod
     def valid_ip(cls, value):
-        ip = ipaddress.ip_address(value)
-        # Dual-stack DNS servers report IPv4 clients as ::ffff:a.b.c.d; use the
-        # IPv4 form so client, network, and PTR identity scopes still match.
-        return str(getattr(ip, "ipv4_mapped", None) or ip)
+        return str(client_address(value))
 
 
 class DecisionRequest(BaseModel):
@@ -2695,7 +2692,7 @@ def _save_scope_blocklist_assignments(con, scope_id: int, blocklist_ids: list[in
 def _normalize_scope_target(kind: str, target: str) -> str:
     target = target.strip()
     if kind == "client":
-        return str(ipaddress.ip_address(target))
+        return str(client_address(target))
     if kind == "hostname":
         normalized = normalize_hostname_pattern(target)
         if normalized is None:
@@ -3134,7 +3131,7 @@ def policy_test_page(request: Request, client: str = "", domain: str = "", recor
     if client or domain:
         failure = "Client IP must be a valid IPv4 or IPv6 address"
         try:
-            address = str(ipaddress.ip_address(client.strip()))
+            address = str(client_address(client.strip()))
             failure = "Enter a valid domain name and DNS record type"
             question = Question(name=domain.strip(), type=record_type)
             failure = "Preview time must be a valid local date and time"
@@ -3804,7 +3801,7 @@ def settings_page(request: Request):
 
         <section class="panel">
           <div class="panel-kicker">Reverse DNS</div><h3>PTR resolver</h3>
-          <p class="panel-help">PTR work runs in parallel with policy decisions. Every observed client is persisted, retried after transient failures, and periodically refreshed without delaying DNS decisions.</p>
+          <p class="panel-help">PTR lookups run in the background for up to 16,384 clients. Clients idle for seven days are removed from tracking. Query history has separate retention settings.</p>
           <div class="info-grid">
             <div><span>Status</span><b>{"Running" if ptr_status["running"] else "Stopped"}</b></div>
             <div><span>Tracked clients</span><b>{int(ptr_status["total"]):,}</b></div>

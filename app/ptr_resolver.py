@@ -6,6 +6,7 @@ import logging
 import os
 import threading
 import time
+from collections import OrderedDict
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Callable
@@ -46,6 +47,8 @@ class PtrResolutionManager:
     """Durable, nonblocking PTR resolver running beside the decision pipeline."""
 
     RETRY_DELAYS_SECONDS = (5, 30, 120, 600, 3600)
+    MAX_CLIENTS = 16384
+    MAX_IDLE_SECONDS = 7 * 86400
 
     def __init__(
         self,
@@ -105,7 +108,7 @@ class PtrResolutionManager:
         self._state_lock = threading.RLock()
         self._stale_futures: set[Future] = set()
         self._observed: set[str] = set()
-        self._recent_observed: dict[str, float] = {}
+        self._recent_observed: OrderedDict[str, float] = OrderedDict()
         self._observe_lock = threading.Lock()
         self._inflight: set[str] = set()
         self._futures: dict[Future[ReverseDnsResult], str] = {}
@@ -116,6 +119,7 @@ class PtrResolutionManager:
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
         self._last_backfill = 0.0
+        self._last_prune = 0.0
         self._last_error = ""
         self._backfill_interval = 10.0
         self._observe_dedupe_seconds = 30.0
@@ -164,17 +168,13 @@ class PtrResolutionManager:
                 and now - last_seen < self._observe_dedupe_seconds
             ):
                 return
+            if len(self._observed) >= self._batch_size:
+                return  # Retry on the next observation or query log backfill.
             self._recent_observed[canonical] = now
+            self._recent_observed.move_to_end(canonical)
             self._observed.add(canonical)
-            if len(self._recent_observed) > 16384:
-                cutoff = now - max(300.0, self._observe_dedupe_seconds * 4)
-                stale = [
-                    key
-                    for key, timestamp in self._recent_observed.items()
-                    if timestamp < cutoff
-                ]
-                for key in stale[:8192]:
-                    self._recent_observed.pop(key, None)
+            if len(self._recent_observed) > self.MAX_CLIENTS:
+                self._recent_observed.popitem(last=False)
 
     def observe_many(self, addresses) -> None:
         for address in addresses:
@@ -258,6 +258,7 @@ class PtrResolutionManager:
                     self._flush_observed()
                     self._collect_done()
                     self._run_backfill_if_due()
+                    self._prune_tracking()
                     self._schedule_due()
                     self._collect_done()
                     self._backfill_known_names()
@@ -272,6 +273,49 @@ class PtrResolutionManager:
                 self._collect_done()
         except Exception:
             pass
+
+    def _prune_tracking(self) -> None:
+        """Retire old clients without altering historical query log rows."""
+        now = time.monotonic()
+        if self._last_prune and now - self._last_prune < 60:
+            return
+        # A tick can add up to three batches (observations, seeds and history).
+        # Drain faster than that, including on upgrades with a large backlog.
+        limit = 4 * self._batch_size
+        cutoff = int(time.time()) - self.MAX_IDLE_SECONDS
+        with self.db.connect() as con:
+            total = con.execute("SELECT COUNT(*) AS c FROM client_ptr_status").fetchone()["c"]
+            excess = max(0, total - self.MAX_CLIENTS)
+            rows = con.execute("""SELECT client_ip,last_seen_at FROM client_ptr_status
+                WHERE last_seen_at < ? OR ? > 0 ORDER BY last_seen_at,client_ip LIMIT ?""",
+                (cutoff, excess, limit)).fetchall()
+        removed = {str(r["client_ip"]) for index, r in enumerate(rows)
+                   if index < excess or r["last_seen_at"] < cutoff}
+        if not removed:
+            self._last_prune = now
+            return
+
+        def prune(con):
+            addresses = list(removed)
+            for start in range(0, len(addresses), self._batch_size):
+                chunk = addresses[start:start + self._batch_size]
+                marks = ",".join("?" for _ in chunk)
+                con.execute(f"DELETE FROM client_ptr_status WHERE client_ip IN ({marks})", chunk)
+                con.execute(f"DELETE FROM client_identities WHERE client_ip IN ({marks})", chunk)
+                con.execute(f"DELETE FROM settings WHERE `key` IN ({marks})",
+                            ["ptr_backfill:" + ip for ip in chunk])
+
+        self._write_transaction(prune)
+        for future, address in self._futures.items():
+            if address in removed:
+                self._stale_futures.add(future)
+                future.cancel()
+        if self.identity_callback:
+            self.identity_callback(dict.fromkeys(removed))
+        with self._observe_lock:
+            for address in removed:
+                self._recent_observed.pop(address, None)
+        self._last_prune = 0.0 if len(removed) == limit else now
 
     def _drain_observed(self) -> list[str]:
         with self._observe_lock:
@@ -305,6 +349,7 @@ class PtrResolutionManager:
             )
 
         self._write_transaction(write)
+        self._last_prune = 0.0
 
     def _run_backfill_if_due(self) -> None:
         now = time.monotonic()
@@ -329,6 +374,7 @@ class PtrResolutionManager:
             ).fetchall()
 
         if identities:
+            self._last_prune = 0.0
             seed_rows = [(str(row["client_ip"]), epoch_now, epoch_now) for row in identities]
 
             def seed(con) -> None:
@@ -352,6 +398,7 @@ class PtrResolutionManager:
                 LEFT JOIN client_identities i ON i.client_ip=q.client_ip
                 WHERE q.id>? ORDER BY q.id LIMIT ?""", (cursor, self._batch_size)).fetchall()
         if candidates:
+            self._last_prune = 0.0
             def reconcile(con):
                 con.executemany("""INSERT OR IGNORE INTO client_ptr_status(
                     client_ip,status,first_seen_at,last_seen_at,next_attempt_at,attempt_count)

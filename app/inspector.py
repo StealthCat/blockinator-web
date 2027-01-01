@@ -1,9 +1,8 @@
 """Read-only policy explanations and schedule status for the console."""
-import ipaddress
 from dataclasses import asdict
 from datetime import datetime, time, timedelta, timezone
 
-from .policy import _compile_schedule, _parse_schedule_days
+from .policy import _compile_schedule, _parse_schedule_days, client_address
 
 
 def next_transition(schedule, now):
@@ -61,8 +60,7 @@ def inspect_policy(engine, client_ip, qname, qtype, now=None):
     """Evaluate the same immutable snapshot as the trace; never log or resolve."""
     now = now or datetime.now(timezone.utc)
     snapshot = engine.snapshot
-    ip = ipaddress.ip_address(client_ip)
-    ip = getattr(ip, "ipv4_mapped", None) or ip
+    ip = client_address(client_ip)
     hostname = snapshot.verified_name(str(ip))
     scopes = {}
     for mapping in (snapshot.client_scopes, snapshot.exact_hostname_scopes, snapshot.wildcard_hostname_scopes):
